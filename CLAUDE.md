@@ -1,0 +1,69 @@
+# CLAUDE.md
+
+Notes for Claude when working on Hex Map Maker, a hex battlemap builder and battlemap for the Lancer TTRPG.
+
+## Project layout
+
+- `Map_maker.html` / `Map_maker.py`: the map builder. The `.py` file only launches the page through the server
+- `Battlemap.html` / `Battlemap.py`: the battlemap used to play on the maps, with player and GM views and multi-device play
+- `hexmap_core.js`: shared hex logic (grid maths, climbs, floors, movement, cover) used by both pages
+- `hexmap_server.py`: small local web server. It shares saved data between the pages, keeps the running battle in `battle_state.json`, checks the GM pattern (`gm_passcode.txt`) and filters hidden tokens out of what players receive
+- `Tokens/`: local token art, git-ignored apart from `.gitkeep`
+- `README.md`: the user guide. Keep it up to date when features or controls change
+
+## Conventions
+
+- Plain HTML/JS pages with no build step, and a Python standard-library server with no dependencies
+- Lancer rules the app applies are written down in the README's "Lancer rules used" table. Update it when rule handling changes
+- GM-only information (hidden tokens and similar) must never be sent to a screen that isn't in GM mode. The server enforces this, not the browser
+- README text: short, plain sentences, written for the players and GM rather than developers
+
+## Planned: pre-combat briefing stage
+
+Idea from 2026-12-05, to be developed further.
+
+Add a **briefing stage before combat**: a sci-fi styled briefing shown to the players before the battle starts, where the GM runs the briefing and the table discusses tactics on a simplified map.
+
+### Decided
+
+**Phase on the server**
+- The battle state gets a `phase`: `briefing` or `combat`, kept by the server like the rest of the battle
+- The GM switches phase (e.g. **Commence operation** to start combat). Every screen follows straight away
+- Joining or reloading during combat skips the briefing (at most a ~1 second boot), so a crashed phone mid-fight isn't stuck in the animation
+
+**Boot sequence (players, when they join during the briefing)**
+- The screen fills with scrolling "console commands", some with progress bars running to 100%, e.g. `Initializing nano link`, `Injecting core rods...`, `Omninet handshake`, `NHP cascade check... nominal`
+- Mix fixed lines with personal ones using the player's name and claimed mech (`Pilot link: MORTEN ↔ EVEREST... OK`). Pick lines at random from a pool so it differs each time
+- After about 5 seconds an **Initiate launch** button appears. Each player presses it on their own screen
+- A **Skip** key, and respect `prefers-reduced-motion`
+- The GM sees a ready roster (`MORTEN ▸ READY`, `ANNA ▸ BOOTING`) to know when everyone is in
+
+**Briefing view (after Initiate launch)**
+- A simplified, fixed view of the map: no zoom or pan for now (fit the map to the screen)
+- Height shown by floor: each floor a step lighter or darker, with thin lines where the climbs are. Floors are discrete, so steps rather than a smooth gradient
+- Layers the GM toggles on or off: terrain height, cover (as simple blocks), player deployment, enemy deployment, objectives, extraction, difficult and dangerous terrain, and enemy tokens the GM chooses to reveal
+- The toggles decide what the server sends. A layer that's off is never sent to player screens, the same rule as hidden tokens
+- A mission panel beside the map: mission name, objectives, and a short sitrep note. A dropdown with the Lancer core book SITREPs (Control, Escort, Extraction and so on) would fit
+- Zones are saved with the map; the mission text and layer toggles with the battle, so one map can serve different missions
+
+**GM controls**
+- The GM runs the briefing from their own screen in GM mode, with the layer toggles there (not set up in advance in the Map Maker)
+
+**Shared pointing for discussing tactics**
+- During the briefing, everyone can use the measure tools (ruler, Line, Cone, Blast, Burst) to point things out, and every screen sees the lines and marked areas
+- Shared marks fade away like the move trails, but slower (about 15 seconds instead of 5)
+- Today measurements are local to each screen, and move trails are worked out on each screen from state changes. Shared marks need something new: the server relays them over the existing event stream, without saving them in the battle
+
+**New zone types in the Map Maker**
+- Objective zones, with labels (`OBJ-A`, `OBJ-B`, ...)
+- Enemy deployment zones, in red
+- Zone types live in the zone table at the top of `hexmap_core.js` (next to `deploy` and `extract`), with their symbols further down
+
+**Style**
+- Inspired by the COMP/CON website: dark panels, monospace text, clipped corners, subtle scanlines. COMP/CON is open source, so read its actual theme colours when building
+- Take the look and feel only; don't use Massif's logos or Lancer art
+
+### Later (notes, not for the first version)
+
+- Sound when Initiate launch is pressed: a whirring "reactor" spin-up and some hydraulics. Off by default
+- Zoom and pan in the briefing view
