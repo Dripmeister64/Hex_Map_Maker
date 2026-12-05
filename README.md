@@ -14,7 +14,7 @@ Running through the server lets both pages share saved data, which the battlemap
 
 - Start menu: map name, grid size (columns × rows) and an optional background image
 - Paint **light cover** (a hollow shield on a faint green) and **hard cover** (a solid shield on dark grey) with a 1, 7 or 19 hex brush. Every tile type is a faint tint with one small symbol, so the tokens stand out. A hex with several things on it shows their symbols side by side
-- Paint **deployment zones** (blue, chevrons pointing in) and **extraction zones** (amber, chevrons pointing out, dashed outline). Zones are a separate layer, so a hex can be cover and part of a zone at the same time
+- Paint **deployment zones** (blue, chevrons pointing in), **enemy deployment** (red, a down-pointing triangle), **objectives** (teal, a diamond) and **extraction zones** (amber, chevrons pointing out, dashed outline). Each separate patch of objective hexes is its own objective, labelled `OBJ-A`, `OBJ-B` and so on, in reading order. Zones are a separate layer, so a hex can be cover and part of a zone at the same time
 - Paint **effects**: **difficult terrain** (waves), **dangerous terrain** (a warning triangle) and **climbs** (ladder marks on the border between two hexes, e.g. the edge of a ledge or a building's wall)
 - Draw **climb lines** for cliffs and walls: a straight line, a freehand stroke, a box or a circle. Every hex border the line runs through becomes a climb, so a cliff can follow the background image instead of the hex outline. Each line is one object: right-click it to remove the line and its climbs. A new line snaps onto the end of another one, so lines join up into one unbroken cliff
 - Give shapes **floors**: click inside a shape made of climbs (a closed line, a building, or several lines joined up) to raise it one floor. Leave a gap in the climbs for a ramp: a gap of up to the chosen number of open borders still counts as closed, and it's marked with arrows pointing uphill. To open a gap in a closed shape, remove those climbs with the climb tool
@@ -30,6 +30,7 @@ Running through the server lets both pages share saved data, which the battlemap
 | --- | --- |
 | Light / hard cover / eraser / pan | `1` / `2` / `3` / `4` |
 | Deployment / extraction zone | `5` / `6` |
+| Enemy deployment / objective | `E` / `O` |
 | Difficult terrain / climb / dangerous terrain | `7` / `8` / `9`. With climb, click or drag along borders; click an existing climb or right-drag to remove it. The eraser also clears climbs around the hexes it erases |
 | Climb line | `L`. Pick the shape under the tool. **Line**: click point by point, or drag one straight line; double-click, `Enter` or right-click to finish, click the first point to close the shape. `Backspace` takes back a point, `Esc` drops the line. Hold `Shift` (or tick the box) to snap points to hex corners |
 | Floors | `G`. **Raise shape**: click inside a shape to raise it, right-click to lower it. The highlight shows what will change, with the ramps in green; it turns amber if the shape isn't closed and the area spills out over most of the map. **Open borders** sets how big a gap can be (2 borders is about 1 hex wide). **Bridge**: pick the bridge's floor at the top left and drag across the hexes; right-drag takes them off that floor |

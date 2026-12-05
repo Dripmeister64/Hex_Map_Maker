@@ -17,6 +17,9 @@ const COVER = {
 const ZONES = {
   deploy:  { col:'120,155,215', fill:'rgba(120,155,215,0.18)', sym:'150,180,230', label:'Deployment zone', dash:null },
   extract: { col:'210,185,120', fill:'rgba(210,185,120,0.18)', sym:'225,205,150', label:'Extraction zone', dash:[0.22, 0.14] },
+  enemy:   { col:'215,95,95',   fill:'rgba(215,95,95,0.16)',   sym:'235,140,140', label:'Enemy deployment', dash:null },
+  // each connected patch of objective hexes is one objective, labelled OBJ-A, OBJ-B... in reading order
+  objective: { col:'72,190,190', fill:'rgba(72,190,190,0.16)', sym:'130,220,220', label:'Objective', dash:[0.08, 0.1] },
 };
 // Effects change what movement costs. Difficult terrain covers hexes (S.effects); a climb sits on
 // the border between two neighbouring hexes (S.edges). `col` is also used to flag extra movement cost
@@ -791,6 +794,7 @@ function drawMapLayers(ctx, lw) {
   }
   for (const k in S.edges) { const e = edgeEnds(k); if (e) drawClimb(ctx, e[0], e[1]); }
   drawFloorMarks(ctx);
+  drawObjectiveLabels(ctx);
 
   ctx.strokeStyle = 'rgba(255,107,61,0.5)'; ctx.lineWidth = lw * 1.5; ctx.strokeRect(0, 0, W, H);
 }
@@ -872,7 +876,8 @@ function drawClimb(ctx, A, B) {
   ctx.restore();
 }
 // The tile types' symbols, on a small dark disc, centred on x,y with radius s: hollow shield for light cover, solid for hard, waves for
-// difficult terrain, a warning triangle for dangerous, and chevrons pointing into a deployment zone and out of an extraction zone
+// difficult terrain, a warning triangle for dangerous, chevrons pointing into a deployment zone and out of an extraction zone,
+// a down-pointing triangle for enemy deployment and a diamond with a dot for an objective
 const shield = (p, x, y, s) => { p.moveTo(x - s*0.8, y - s*0.8); p.lineTo(x + s*0.8, y - s*0.8); p.lineTo(x + s*0.8, y + s*0.1); p.lineTo(x, y + s); p.lineTo(x - s*0.8, y + s*0.1); p.closePath(); };
 const chevrons = (p, x, y, s, dir) => { for (const d of [-0.45, 0.25]) { p.moveTo(x - s*0.8, y + dir*(d - 0.3)*s); p.lineTo(x, y + dir*(d + 0.3)*s); p.lineTo(x + s*0.8, y + dir*(d - 0.3)*s); } };
 const TILE_SYMBOLS = {
@@ -885,6 +890,8 @@ const TILE_SYMBOLS = {
   },
   deploy: (p, x, y, s) => chevrons(p, x, y, s, 1),
   extract: (p, x, y, s) => chevrons(p, x, y, s, -1),
+  enemy: (p, x, y, s) => { p.moveTo(x - s*0.85, y - s*0.6); p.lineTo(x + s*0.85, y - s*0.6); p.lineTo(x, y + s*0.85); p.closePath(); p.moveTo(x - s*0.85, y - s*0.95); p.lineTo(x + s*0.85, y - s*0.95); },
+  objective: (p, x, y, s) => { p.moveTo(x, y - s); p.lineTo(x + s, y); p.lineTo(x, y + s); p.lineTo(x - s, y); p.closePath(); p.moveTo(x + s*0.22, y); p.arc(x, y, s*0.22, 0, TAU); },
 };
 // Status marks on a token's rim: crossed blades when engaged, a crosshair when inside an enemy's longer Threat
 const TOKEN_MARKS = { engaged: { sym:'255,140,120', label:'Engaged' }, threat: { sym:'255,205,120', label:'Threat' } };
@@ -931,6 +938,37 @@ function drawTiles(ctx) {
   }
   ctx.fillStyle = 'rgba(12,15,20,0.45)'; ctx.fill(discs);   // pale symbols need this on a bright background image
   for (const [type, p] of symbols) strokeSymbols(ctx, type, p, HEX*0.035);
+}
+// The objectives: each connected patch of objective hexes, in reading order (top row first, then left to right)
+function objectiveAreas() {
+  const keys = new Set(Object.keys(S.zones).filter(k => S.zones[k] === 'objective')), seen = new Set(), areas = [];
+  const sorted = [...keys].map(k => k.split(',').map(Number)).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  for (const [c0, r0] of sorted) {
+    if (seen.has(c0 + ',' + r0)) continue;
+    const cells = [], todo = [offToAx(c0, r0)]; seen.add(c0 + ',' + r0);
+    while (todo.length) {
+      const a = todo.pop(), p = axToPx(a.q, a.r); cells.push({ q: a.q, r: a.r, x: p.x, y: p.y });
+      for (const [dq, dr] of DIRS) {
+        const k = keyOf(a.q + dq, a.r + dr);
+        if (keys.has(k) && !seen.has(k)) { seen.add(k); todo.push({ q: a.q + dq, r: a.r + dr }); }
+      }
+    }
+    areas.push({ label: 'OBJ-' + String.fromCharCode(65 + areas.length % 26) + (areas.length >= 26 ? Math.floor(areas.length / 26) + 1 : ''), cells });
+  }
+  return areas;
+}
+// "OBJ-A" tags in the middle of each objective
+function drawObjectiveLabels(ctx) {
+  const col = ZONES.objective.col;
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = `700 ${HEX*0.3}px Consolas,"Segoe UI",monospace`;
+  for (const { label, cells } of objectiveAreas()) {
+    const m = centroid(cells), at = cells.reduce((b, x) => Math.hypot(x.x - m.x, x.y - m.y) < Math.hypot(b.x - m.x, b.y - m.y) ? x : b);
+    const w = ctx.measureText(label).width + HEX*0.24, h = HEX*0.42, y = at.y - HEX*0.5;
+    rr(ctx, at.x - w/2, y - h/2, w, h, HEX*0.06); ctx.fillStyle = 'rgba(10,16,20,0.88)'; ctx.fill();
+    ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = HEX*0.035; ctx.stroke();
+    ctx.fillStyle = `rgb(${col})`; ctx.fillText(label, at.x, y + HEX*0.01);
+  }
+  ctx.restore();
 }
 // A tile as it looks on the map, for the tool buttons
 function drawTileSwatch(canvas, type) {
