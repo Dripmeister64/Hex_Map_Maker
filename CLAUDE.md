@@ -18,9 +18,9 @@ Notes for Claude when working on Hex Map Maker, a hex battlemap builder and batt
 - GM-only information (hidden tokens and similar) must never be sent to a screen that isn't in GM mode. The server enforces this, not the browser
 - README text: short, plain sentences, written for the players and GM rather than developers
 
-## Planned: pre-combat briefing stage
+## Pre-combat briefing stage
 
-Idea from 2026-12-05, to be developed further.
+Idea from 2026-12-05. The "Decided" part was built on 2026-12-05: the server side is in `hexmap_server.py` (`clean_briefing`, `briefing_map`, `sees_token`, `briefing_action`, `/api/mark`), the screens in the BRIEFING section of `Battlemap.html`, and the new zones in `hexmap_core.js`. The "Later" notes are still to do.
 
 Add a **briefing stage before combat**: a sci-fi styled briefing shown to the players before the battle starts, where the GM runs the briefing and the table discusses tactics on a simplified map.
 

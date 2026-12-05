@@ -138,6 +138,57 @@ body.gm #stage::after{content:"";position:absolute;inset:0;border:3px solid rgba
 #ownRow .primary kbd{color:#170d08;border-color:rgba(0,0,0,.35)}
 #ownSel{flex:1;background:#0f1319;color:var(--text);border:1px solid var(--line);border-radius:5px;padding:4px 6px;font:inherit;font-size:12px}
 #btnWho{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+/* ---------- BRIEFING: look and feel after COMP/CON's GMS Dark theme (its colours, none of its logos or art) ---------- */
+:root{--cc-bg:#11151c;--cc-panel:#212d40;--cc-light:#364156;--cc-text:#c9cba3;--cc-accent:#dd5562;--cc-teal:#48A6A7;
+  --cc-ok:#78C091;--cc-warn:#f3de2c;--cc-mono:Consolas,"Courier New",monospace;
+  --cc-clip:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+body:not(.briefing) .brief-only{display:none!important}
+body.briefing .combat-only,body.briefing #floorBar{display:none!important}
+body.briefing #battle{grid-template-columns:360px 1fr}
+body.briefing #sidebar{background:var(--cc-bg)}
+body.briefing #sidebar>details:not([data-fold="tools"]):not([data-fold="gm"]){display:none}
+body.briefing #stage{background:var(--cc-bg)}
+body.briefing #stage::before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:repeating-linear-gradient(0deg,rgba(201,203,163,.035) 0 1px,transparent 1px 3px)}
+body.briefing #modeBadge{color:var(--cc-bg);background:var(--cc-teal);border-color:var(--cc-teal)}
+.cc-panel{background:var(--cc-panel);border-left:3px solid var(--cc-teal);clip-path:var(--cc-clip);padding:10px 12px 11px;margin:10px 0;
+  color:var(--cc-text);font:13px/1.45 var(--cc-mono)}
+.cc-head{font:700 11px var(--cc-mono);letter-spacing:.2em;color:var(--cc-teal);text-transform:uppercase;margin-bottom:7px}
+.cc-title{font:700 19px var(--cc-mono);color:#fff;letter-spacing:.05em;text-transform:uppercase;line-height:1.2}
+.cc-sub{color:#9E9E9E;font-size:12px;margin-top:4px}
+.cc-tag{display:inline-block;font:700 11px var(--cc-mono);letter-spacing:.12em;padding:2px 7px;margin:2px 4px 2px 0;
+  border:1px solid currentColor;clip-path:polygon(0 0,calc(100% - 6px) 0,100% 6px,100% 100%,0 100%)}
+#briefPanel ol{margin:2px 0 0;padding-left:20px}
+#briefPanel textarea,#briefPanel select,#briefPanel input[type=text]{width:100%;background:var(--cc-bg);color:var(--cc-text);
+  border:1px solid var(--cc-light);border-radius:0;padding:6px 8px;font:13px var(--cc-mono);margin-top:4px}
+#briefPanel textarea{resize:vertical;min-height:58px}
+#briefPanel label.chk{color:var(--cc-text);font:12.5px var(--cc-mono);margin:5px 0}
+#briefPanel .sub-list{margin-left:22px}
+.roster-row{display:flex;justify-content:space-between;gap:8px;font:12.5px var(--cc-mono);padding:2px 0}
+.roster-row b{font-weight:700;letter-spacing:.1em}
+.roster-row .ready{color:var(--cc-ok)}.roster-row .booting{color:var(--cc-warn)}.roster-row .offline{color:#9E9E9E}
+.btn.cc-go{background:var(--cc-accent);border-color:var(--cc-accent);color:#fff;font:700 13px var(--cc-mono);letter-spacing:.12em;
+  text-transform:uppercase;border-radius:0;clip-path:var(--cc-clip)}
+.btn.cc-go:hover{background:#e86a76}
+/* the boot sequence */
+#boot{position:fixed;inset:0;z-index:45;background:#0b0e13;color:var(--cc-text);font:14px/1.55 var(--cc-mono);display:flex;
+  align-items:center;justify-content:center;transition:opacity .45s}
+#boot::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:repeating-linear-gradient(0deg,rgba(201,203,163,.04) 0 1px,transparent 1px 3px)}
+#boot.leaving{opacity:0}
+.boot-in{width:min(760px,92vw);background:var(--cc-bg);border-left:3px solid var(--cc-teal);clip-path:var(--cc-clip);padding:20px 24px 22px}
+.boot-head{font:700 12px var(--cc-mono);letter-spacing:.22em;color:var(--cc-teal);margin-bottom:12px;display:flex;justify-content:space-between}
+#bootLog{margin:0;min-height:300px;white-space:pre-wrap;font:inherit}
+#bootLog .ok{color:var(--cc-ok)}#bootLog .warn{color:var(--cc-warn)}#bootLog .bar{color:var(--cc-teal)}#bootLog .final{color:#fff}
+.boot-actions{display:flex;justify-content:space-between;align-items:center;margin-top:16px;gap:12px}
+#bootLaunch{font-size:17px;padding:12px 28px;animation:ccPulse 1.6s ease-in-out infinite}
+#bootSkip{background:transparent;border-color:var(--cc-light);color:#9E9E9E;font-family:var(--cc-mono);border-radius:0}
+@keyframes ccPulse{0%,100%{box-shadow:0 0 0 0 rgba(221,85,98,.0)}50%{box-shadow:0 0 22px 2px rgba(221,85,98,.55)}}
+#phaseBanner{position:fixed;inset:0;z-index:44;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font:700 clamp(22px,4vw,44px) var(--cc-mono);letter-spacing:.3em;color:#fff;text-transform:uppercase;
+  background:radial-gradient(ellipse at center,rgba(17,21,28,.85),rgba(17,21,28,0) 70%);transition:opacity .6s}
+@media (prefers-reduced-motion: reduce){#boot,#phaseBanner{transition:none}#bootLaunch{animation:none}}
+
 /* the sidebar's dropdowns */
 details.fold{border-bottom:1px solid var(--line)}
 details.fold:last-child{border-bottom:none}
@@ -209,15 +260,16 @@ details.fold[open]>summary .foldnote{display:none}
     <span id="bName"></span>
     <span id="modeBadge">PLAYER VIEW</span>
     <div class="sep"></div>
-    <button class="btn" id="btnUndo" title="Ctrl+Z">↶ Undo</button>
-    <button class="btn" id="btnRedo" title="Ctrl+Y">↷ Redo</button>
+    <button class="btn combat-only" id="btnUndo" title="Ctrl+Z">↶ Undo</button>
+    <button class="btn combat-only" id="btnRedo" title="Ctrl+Y">↷ Redo</button>
     <button class="btn" id="btnFit" title="F">⤢ Fit view</button>
     <button class="btn gm-only" id="btnEditMap" title="Add or change cover and obstacles; the tokens stay put">✎ Edit map</button>
     <div class="grow"></div>
     <button class="btn" id="btnClearMeasure" title="Esc">Clear measurement</button>
     <button class="btn gm-only" id="btnSaveFile" title="Ctrl+S">Save battle to file</button>
     <button class="btn gm-only" id="btnMenu">Main menu</button>
-    <button class="btn" id="btnTurn" title="T">▶ Start turn</button>
+    <button class="btn combat-only" id="btnTurn" title="T">▶ Start turn</button>
+    <button class="btn cc-go gm-only brief-only" id="btnCommence" title="Start combat on every screen">▶ Commence operation</button>
     <button class="btn" id="btnWho" hidden title="Join as a player, or change your name">👤 Join</button>
     <button class="btn" id="btnGm">🔒 GM</button>
   </header>
@@ -235,6 +287,40 @@ details.fold[open]>summary .foldnote{display:none}
       </ul>
       <div class="hint"><span class="dot" style="--c:255,90,74"></span>Hostile and <span class="dot" style="--c:214,190,92"></span>neutral tokens are run by the GM. Click one to see what it is.</div>
     </details>
+    <div id="briefPanel" class="brief-only">
+      <div class="cc-panel">
+        <div class="cc-head">// Operation briefing</div>
+        <div class="cc-title player-only" id="bfName"></div>
+        <input type="text" class="gm-only" id="bfNameIn" maxlength="60" placeholder="Operation name">
+        <div class="cc-sub player-only" id="bfSitrep"></div>
+        <select class="gm-only" id="bfSitrepIn" title="The mission type, from the core book's SITREPs"></select>
+        <div class="cc-sub" id="bfSitrepDesc"></div>
+      </div>
+      <div class="cc-panel">
+        <div class="cc-head">// Objectives</div>
+        <div id="bfObjTags"></div>
+        <div class="player-only" id="bfObj"></div>
+        <textarea class="gm-only" id="bfObjIn" maxlength="800" placeholder="One objective per line, e.g. Hold OBJ-A until round 6"></textarea>
+      </div>
+      <div class="cc-panel">
+        <div class="cc-head">// Sitrep</div>
+        <div class="player-only" id="bfNote"></div>
+        <textarea class="gm-only" id="bfNoteIn" maxlength="1500" placeholder="What the pilots know going in"></textarea>
+      </div>
+      <div class="cc-panel player-only">
+        <div class="cc-head">// Map</div>
+        <div id="bfLegend"></div>
+      </div>
+      <div class="cc-panel gm-only">
+        <div class="cc-head">// Shown to the players</div>
+        <div id="bfLayers"></div>
+        <div class="sub-list" id="bfReveal"></div>
+      </div>
+      <div class="cc-panel gm-only">
+        <div class="cc-head">// Pilots</div>
+        <div id="bfRoster"></div>
+      </div>
+    </div>
     <details class="fold gm-only" data-fold="gm" open>
       <summary><h3>GM mode</h3></summary>
       <div class="hint" style="margin-top:0">Everything is unlocked. Hidden tokens look faded to you and are invisible to players. <b>Lock</b> the screen before handing it back.</div>
@@ -243,6 +329,7 @@ details.fold[open]>summary .foldnote{display:none}
         <div id="linkList"></div>
         <div class="hint">Type the address in full, with <b>http://</b> and the <b>:8765</b> at the end.</div>
       </details>
+      <button class="btn small wide net-only combat-only" id="btnBackBrief" style="margin-top:10px" title="Show the players the briefing again">◀ Back to the briefing</button>
     </details>
 
     <details class="fold" id="selBox" hidden data-fold="token" open>
@@ -339,6 +426,19 @@ details.fold[open]>summary .foldnote{display:none}
 </div>
 
 <!-- ====================== JOIN AS A PLAYER ====================== -->
+<!-- ====================== BOOT SEQUENCE (players joining the briefing) ====================== -->
+<div id="boot" hidden>
+  <div class="boot-in">
+    <div class="boot-head"><span>// LINK TERMINAL</span><span id="bootClock"></span></div>
+    <pre id="bootLog" aria-live="polite"></pre>
+    <div class="boot-actions">
+      <button class="btn" id="bootSkip">Skip <kbd>Esc</kbd></button>
+      <button class="btn cc-go" id="bootLaunch" hidden>Initiate launch</button>
+    </div>
+  </div>
+</div>
+<div id="phaseBanner" hidden></div>
+
 <div id="joinDialog" class="overlay" hidden>
   <form class="card dialog" id="joinForm" autocomplete="off">
     <h2>Join the battle</h2>
@@ -391,7 +491,7 @@ let bgImg = null;        // decoded background image
 let B = { tokens: [], nextId: 1, log: [] };   // everything placed on top of the map
 const view = { scale: 1, ox: 0, oy: 0 };
 const ui = { tool:'move', X:3, newSize:1, sel:null, hover:null, space:false, panning:false, last:null,
-             drag:null, ruler:null, area:null, showNames:true, showMarks:true, exactAim:false, hardBlocks:true, gm:false, newHidden:false, trails:[] };
+             drag:null, ruler:null, area:null, showNames:true, showMarks:true, exactAim:false, marks:new Map(), launched:false, hardBlocks:true, gm:false, newHidden:false, trails:[] };
 let undoStack = [], redoStack = [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
@@ -403,6 +503,8 @@ const net = {
   role: 'table', name: null, players: [], boot: null, version: 0, mapVersion: null, battle: null,
   synced: null,     // the tokens as the server last sent them (id -> JSON), to work out what this screen changed
   outLog: [], pending: 0, latest: null, applying: false, proc: null, es: null, asked: false,
+  brief: null,      // the briefing: phase, mission, layers (and for the GM: who's revealed, who's ready)
+  screen: Math.random().toString(36).slice(2, 10),   // this screen, so its own shared marks aren't drawn twice
   me: JSON.parse(localStorage.getItem('lhm_player') || 'null'),   // { id, name } once this device joined as a player
   gm: sessionStorage.getItem('lhm_gm'),                            // the GM session from the pattern unlock
 };
@@ -856,8 +958,8 @@ function drawArt(ctx, im, cells) {
 function drawToken(ctx, t, lw, hit) {
   const cells = tokenCells(t), col = SIDES[t.side].col, m = centroid(cells), art = tokenImg(t.art);
   const R = art ? Math.max(...cells.map(c => Math.hypot(c.x - m.x, c.y - m.y))) + HEX*0.95 : DISC[t.size]*HEX;
-  const elsewhere = tokenFloor(t) !== focusFloor;
-  ctx.save(); if (t.hidden || elsewhere) ctx.globalAlpha = 0.45;   // only the GM ever sees hidden tokens
+  const elsewhere = tokenFloor(t) !== focusFloor && !inBriefing(), veiled = inBriefing() && ui.gm && !briefShows(t);
+  ctx.save(); if (t.hidden || elsewhere || veiled) ctx.globalAlpha = veiled ? 0.3 : 0.45;   // only the GM ever sees hidden tokens
   if (art) {   // a glow in the side's colour behind the art's own frame
     footprintPath(ctx, cells, HEX); ctx.fillStyle = `rgba(${col},0.14)`; ctx.fill();
     strokeEdges(ctx, outerEdges(cells, HEX), HEX*0.26, `rgba(${col},0.7)`);
@@ -980,7 +1082,7 @@ function render() {
   if (!S) return;
   const lw = 1.2 / view.scale, labels = [];
   ctx.setTransform(dpr*view.scale, 0, 0, dpr*view.scale, dpr*view.ox, dpr*view.oy);
-  drawMapLayers(ctx, lw);
+  if (inBriefing()) drawBriefingMap(ctx, lw); else drawMapLayers(ctx, lw);
 
   if (ui.hover && ui.tool !== 'move' && !ui.panning) {
     const p = axToPx(ui.hover.q, ui.hover.r); ctx.beginPath(); hexSub(ctx, p.x, p.y, HEX);
@@ -1011,7 +1113,8 @@ function render() {
   const onTop = t => tokenFloor(t) === focusFloor ? 1 : 0;
   for (const t of shown().sort((a, b) => onTop(a) - onTop(b))) drawToken(ctx, t, lw, hit.has(t.id));
   drawRuler(ctx, lw, M, labels);
-  if (M && M.move) drawMovePath(ctx, M.move, `rgba(${EFFECTS.difficult.col},0.9)`, !M.detour);
+  if (M && M.move && !inBriefing()) drawMovePath(ctx, M.move, `rgba(${EFFECTS.difficult.col},0.9)`, !M.detour);
+  drawMarks(ctx, labels);
 
   // labels at a fixed on-screen size
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -1416,7 +1519,7 @@ function clearMeasure() { ui.ruler = null; ui.area = null; requestRender(); }
    ========================================================================= */
 function worldAt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - view.ox) / view.scale, y: (e.clientY - r.top - view.oy) / view.scale }; }
 function hexAt(e) { const w = worldAt(e), h = pxToAx(w.x, w.y); return inB(h.q, h.r) ? h : null; }
-const startPan = e => { ui.panning = true; ui.last = { x: e.clientX, y: e.clientY }; updateCursor(); };
+const startPan = e => { if (inBriefing()) return; ui.panning = true; ui.last = { x: e.clientX, y: e.clientY }; updateCursor(); };
 
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
@@ -1435,6 +1538,7 @@ cv.addEventListener('pointerdown', e => {
     requestRender(); return;
   }
   if (e.button !== 0) return;
+  if (ui.tool === 'move' && inBriefing()) { const t = h && tokenAt(h); ui.sel = t ? t.id : null; commitView(); return; }   // look, don't move
   if (ui.tool === 'move') {
     const t = h && tokenAt(h);
     if (!t) { if (ui.sel != null) { ui.sel = null; commitView(); } startPan(e); return; }
@@ -1482,6 +1586,7 @@ cv.addEventListener('pointermove', e => {
   if (ui.ruler && ui.ruler.active) ui.ruler.exact = ui.ruler.held || e.shiftKey !== ui.exactAim;
   if (ui.ruler && ui.ruler.active && h) { ui.ruler.to = originAt(h); ui.ruler.toHex = h; }
   if (ui.area && ui.area.active) ui.area.P = worldAt(e);
+  if (ui.ruler && ui.ruler.active || ui.area && ui.area.active) sendMark();
   if (ui.ruler && ui.ruler.active || ui.area && ui.area.active || !prev || !h || prev.q !== h.q || prev.r !== h.r) { requestRender(); updateCursor(); }
 });
 function endPointer() {
@@ -1503,6 +1608,7 @@ function endPointer() {
     // a right-click without dragging just clears the ruler
     const R = ui.ruler; if (R.to && JSON.stringify(R.from) === JSON.stringify(R.to)) ui.ruler = null;
   }
+  if ((ui.ruler || ui.area) && inBriefing()) { sendMark(true); markSend.id++; }
   if (ui.area) ui.area.active = false;   // the template stays on the map until Esc or the next one
   ui.panning = false; updateCursor(); requestRender();
 }
@@ -1511,12 +1617,13 @@ cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('pointerleave', () => { if (!ui.drag && !ui.panning) { ui.hover = null; requestRender(); } });
 cv.addEventListener('wheel', e => {
   if (!S) return; e.preventDefault();
+  if (inBriefing()) return;   // the briefing's map stays fitted to the screen
   const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
   const ns = Math.min(8, Math.max(0.05, view.scale * Math.exp(-e.deltaY * 0.0015)));
   view.ox = mx - (mx - view.ox) * ns / view.scale; view.oy = my - (my - view.oy) * ns / view.scale; view.scale = ns;
   requestRender();
 }, { passive: false });
-window.addEventListener('resize', requestRender);
+window.addEventListener('resize', () => { if (inBriefing()) fitView(); else requestRender(); });
 
 const typing = e => ['INPUT', 'TEXTAREA'].includes(e.target.tagName) && e.target.type !== 'checkbox' && e.target.type !== 'range';
 window.addEventListener('keydown', e => {
@@ -1527,6 +1634,7 @@ window.addEventListener('keydown', e => {
   if (typing(e)) { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) {
+    if (inBriefing() && k !== 's') { e.preventDefault(); return; }
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
     else if (k === 's') { e.preventDefault(); if (ui.gm) saveToFile(); }
@@ -1534,6 +1642,7 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (k === ' ') { e.preventDefault(); if (!ui.space) { ui.space = true; updateCursor(); } return; }
+  if (inBriefing() && ['delete', 'backspace', 'r', 'h', 't', 'pageup', 'pagedown'].includes(k)) return;   // tokens stay put in the briefing
   const tools = { 1:'move', 2:'line', 3:'cone', 4:'blast', 5:'burst' };
   if (tools[k]) setTool(tools[k]);
   else if (k === '[' || k === '-') setX(ui.X - 1);
@@ -1736,6 +1845,271 @@ $('artSearch').oninput = renderArtGrid;
 $('artClose').onclick = () => { $('artDialog').hidden = true; };
 
 /* =========================================================================
+   BRIEFING  (before combat: a boot sequence, then a simplified map, the mission, and shared pointing)
+   ========================================================================= */
+// The players' screens only ever get the layers the GM has turned on: the server filters the map and the tokens
+const LAYER_LABELS = { height: 'Terrain height', cover: 'Cover', deploy: 'Player deployment', enemy: 'Enemy deployment',
+  objectives: 'Objectives', extract: 'Extraction', hazards: 'Difficult and dangerous terrain', enemies: 'Revealed enemies' };
+const LAYER_OF_ZONE = { deploy: 'deploy', enemy: 'enemy', objective: 'objectives', extract: 'extract' };
+// The core book's SITREPs (names from Massif's lancer-data); the one-line summaries are ours
+const SITREP_TEXT = { 'Basic Combat': 'Two sides fight until one is broken or destroyed.', 'Control': 'Hold the control zones: points every round for each one held.',
+  'Escort': 'Bring the objective safely to the extraction zone.', 'Extraction': 'Reach the objective and bring it back to extraction.',
+  'Gauntlet': 'Push through dangerous ground to secure a position.', 'Holdout': 'Defend an area against waves of enemies.',
+  'Recon': 'Find and hold the one true control zone.' };
+const MARK_MS = 15000;   // shared marks fade out slower than move trails
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const inBriefing = () => net.online && !!S && !!net.brief && net.brief.phase === 'briefing';
+// what the players see of a token during the briefing (the GM sees the rest faded)
+const briefShows = t => !t.hidden && (playerSide(t) || (net.brief.layers.enemies && (net.brief.reveal || []).includes(t.id)));
+
+let lastPhase = null;
+function updateBriefing() {
+  const on = inBriefing(), was = document.body.classList.contains('briefing'), phase = net.brief && S ? net.brief.phase : null;
+  document.body.classList.toggle('briefing', on);
+  if (lastPhase === 'briefing' && phase === 'combat') phaseBanner('Operation commenced');
+  if (phase === 'briefing' && lastPhase !== 'briefing') ui.launched = false;   // a new briefing: launch again
+  lastPhase = phase;
+  if (on !== was) { clearMeasure(); ui.marks.clear(); ui.drag = null; requestAnimationFrame(fitView); }
+  $('modeBadge').textContent = on ? (ui.gm ? 'GM · BRIEFING' : 'BRIEFING') : ui.gm ? 'GM MODE' : 'PLAYER VIEW';
+  if (on) fillBriefPanel();
+  if (on && !ui.gm && !net.brief.ready && !ui.launched) startBoot(); else stopBoot();
+}
+const setIf = (id, v) => { const el = $(id); if (document.activeElement !== el && el.value !== v) el.value = v; };
+function fillBriefPanel() {
+  const b = net.brief, m = b.mission;
+  $('bfName').textContent = m.name || 'Unnamed operation';
+  $('bfSitrep').textContent = m.sitrep ? 'SITREP: ' + m.sitrep.toUpperCase() : '';
+  $('bfSitrepDesc').textContent = SITREP_TEXT[m.sitrep] || '';
+  const objs = m.objectives.split('\n').map(s => s.trim()).filter(Boolean);
+  $('bfObj').innerHTML = objs.length ? '<ol>' + objs.map(o => `<li>${esc(o)}</li>`).join('') + '</ol>' : '<span class="cc-sub">No objectives given yet.</span>';
+  $('bfNote').innerHTML = m.note ? esc(m.note).replace(/\n/g, '<br>') : '<span class="cc-sub">Awaiting sitrep.</span>';
+  $('bfObjTags').innerHTML = b.layers.objectives ? objectiveAreas().map(a => `<span class="cc-tag" style="color:rgb(${ZONES.objective.col})">${a.label}</span>`).join('') : '';
+  // the legend lists what the map shows
+  const zoneCount = type => Object.values(S.zones).filter(v => v === type).length;
+  const legend = [['height', Object.keys(S.floors).length, '255,255,255'], ['cover', Object.keys(S.cells).length, '190,196,206'],
+    ['deploy', zoneCount('deploy'), ZONES.deploy.col], ['enemy', zoneCount('enemy'), ZONES.enemy.col], ['objectives', zoneCount('objective'), ZONES.objective.col],
+    ['extract', zoneCount('extract'), ZONES.extract.col], ['hazards', Object.keys(S.effects).length, '221,85,98'],
+    ['enemies', B.tokens.filter(t => !playerSide(t)).length, SIDES.hostile.col]];
+  $('bfLegend').innerHTML = legend.filter(([k, n]) => b.layers[k] && n).map(([k, , col]) => `<span class="cc-tag" style="color:rgb(${col})">${LAYER_LABELS[k]}</span>`).join('')
+    || '<span class="cc-sub">Nothing marked on the map yet.</span>';
+  if (!ui.gm) return;
+  // the GM's controls
+  setIf('bfNameIn', m.name); setIf('bfObjIn', m.objectives); setIf('bfNoteIn', m.note);
+  const sel = $('bfSitrepIn');
+  if (!sel.options.length) [['', 'No SITREP'], ...b.sitreps.map(s => [s, s])].forEach(([v, n]) => sel.add(new Option(n, v)));
+  setIf('bfSitrepIn', m.sitrep);
+  const layers = $('bfLayers'), key = JSON.stringify(b.layers);
+  if (layers.dataset.key !== key) {
+    layers.dataset.key = key; layers.innerHTML = '';
+    for (const [k, label] of Object.entries(LAYER_LABELS)) {
+      const l = document.createElement('label'), c = document.createElement('input');
+      l.className = 'chk'; c.type = 'checkbox'; c.checked = b.layers[k]; c.dataset.layer = k;
+      c.onchange = () => api('briefing', { action: 'layers', layers: { [k]: c.checked } }).then(r => r.state && handleState(r.state));
+      l.append(c, ' ' + label); layers.appendChild(l);
+    }
+  }
+  // which enemy tokens to reveal; hidden tokens can't be
+  const foes = B.tokens.filter(t => !playerSide(t) && !t.hidden), rk = JSON.stringify([foes.map(t => [t.id, t.name]), b.reveal, b.layers.enemies]);
+  const rv = $('bfReveal');
+  if (rv.dataset.key !== rk) {
+    rv.dataset.key = rk; rv.innerHTML = '';
+    foes.forEach(t => {
+      const l = document.createElement('label'), c = document.createElement('input');
+      l.className = 'chk'; c.type = 'checkbox'; c.checked = b.reveal.includes(t.id); c.disabled = !b.layers.enemies;
+      c.onchange = () => api('briefing', { action: 'reveal', reveal: foes.filter(x => x === t ? c.checked : b.reveal.includes(x.id)).map(x => x.id) })
+        .then(r => r.state && handleState(r.state));
+      l.append(c, ' ' + t.name); rv.appendChild(l);
+    });
+  }
+  const st = r => r.ready ? ['ready', 'READY'] : r.online ? ['booting', 'BOOTING'] : ['offline', 'OFFLINE'];
+  $('bfRoster').innerHTML = (b.roster || []).map(r => { const [c, s] = st(r); return `<div class="roster-row"><b>${esc(r.name.toUpperCase())}</b><span class="${c}">▸ ${s}</span></div>`; }).join('')
+    || '<span class="cc-sub">No pilots connected yet. They join from the Player links.</span>';
+}
+// the GM types the mission; it goes out a moment after typing stops
+let missionTimer = null;
+function sendMission() {
+  clearTimeout(missionTimer);
+  missionTimer = setTimeout(() => api('briefing', { action: 'mission', mission: { name: $('bfNameIn').value, sitrep: $('bfSitrepIn').value,
+    objectives: $('bfObjIn').value, note: $('bfNoteIn').value } }).then(r => r.state && handleState(r.state)), 400);
+}
+['bfNameIn', 'bfObjIn', 'bfNoteIn'].forEach(id => $(id).oninput = sendMission);
+$('bfSitrepIn').onchange = sendMission;
+$('btnCommence').onclick = () => api('briefing', { action: 'phase', phase: 'combat' }).then(r => r.state && handleState(r.state));
+$('btnBackBrief').onclick = () => {
+  if (!confirm('Go back to the briefing? The players see the briefing map again, and launch again.')) return;
+  api('briefing', { action: 'phase', phase: 'briefing' }).then(r => r.state && handleState(r.state));
+};
+function phaseBanner(text) {
+  const el = $('phaseBanner'); el.textContent = text; el.hidden = false; el.style.opacity = 1;
+  setTimeout(() => { el.style.opacity = 0; }, reduceMotion() ? 900 : 1400);
+  setTimeout(() => { el.hidden = true; }, reduceMotion() ? 1000 : 2100);
+}
+
+// The briefing's map: simplified, with height as steps of light, cover as plain blocks, and only the layers that are on
+function drawBriefingMap(ctx, lw) {
+  const L = net.brief.layers, W = gridW(), H = gridH(), all = [];
+  ctx.fillStyle = '#0c1016'; ctx.fillRect(0, 0, W, H);
+  for (let r = 0; r < S.rows; r++) for (let c = 0; c < S.cols; c++) { const a = offToAx(c, r), p = axToPx(a.q, a.r); all.push({ ...a, x: p.x, y: p.y, k: c + ',' + r }); }
+  // each floor a step lighter
+  const steps = new Map();
+  for (const h of all) {
+    const f = L.height ? Math.max(...levelsOf(h)) : 0;
+    if (!steps.has(f)) steps.set(f, new Path2D());
+    hexSub(steps.get(f), h.x, h.y, HEX);
+  }
+  for (const [f, path] of steps) { const v = Math.min(5, f); ctx.fillStyle = `rgb(${27 + v*15},${34 + v*17},${47 + v*20})`; ctx.fill(path); }
+  if (L.hazards) for (const h of all) {
+    const e = S.effects[h.k]; if (!e) continue;
+    ctx.beginPath(); hexSub(ctx, h.x, h.y, HEX*0.92); ctx.fillStyle = e === 'dangerous' ? 'rgba(221,85,98,0.26)' : 'rgba(243,222,44,0.12)'; ctx.fill();
+  }
+  // zones: a tint and an outline in their own colour
+  for (const type in ZONES) {
+    if (!L[LAYER_OF_ZONE[type]]) continue;
+    const cells = all.filter(h => S.zones[h.k] === type); if (!cells.length) continue;
+    const Z = ZONES[type]; footprintPath(ctx, cells, HEX); ctx.fillStyle = `rgba(${Z.col},0.22)`; ctx.fill();
+    if (Z.dash) ctx.setLineDash(Z.dash.map(v => v*HEX));
+    strokeEdges(ctx, outerEdges(cells, HEX), HEX*0.06, `rgb(${Z.col})`); ctx.setLineDash([]);
+  }
+  ctx.strokeStyle = 'rgba(201,203,163,0.1)'; ctx.lineWidth = lw; ctx.beginPath(); all.forEach(h => hexSub(ctx, h.x, h.y, HEX)); ctx.stroke();
+  if (L.cover) for (const h of all) {   // cover as plain blocks: solid for hard, hollow for light
+    const v = S.cells[h.k]; if (!v) continue;
+    rr(ctx, h.x - HEX*0.48, h.y - HEX*0.48, HEX*0.96, HEX*0.96, HEX*0.08);
+    if (v === 'hard') { ctx.fillStyle = '#5d6b82'; ctx.fill(); ctx.strokeStyle = '#8f9cb3'; } else { ctx.fillStyle = 'rgba(120,192,145,0.18)'; ctx.fill(); ctx.strokeStyle = 'rgba(120,192,145,0.85)'; }
+    ctx.lineWidth = HEX*0.04; ctx.stroke();
+  }
+  if (L.height) {   // thin lines where the climbs are
+    ctx.beginPath();
+    for (const k in S.edges) { const e = edgeEnds(k); if (e) { ctx.moveTo(e[0][0], e[0][1]); ctx.lineTo(e[1][0], e[1][1]); } }
+    ctx.strokeStyle = 'rgba(201,203,163,0.85)'; ctx.lineWidth = HEX*0.05; ctx.lineCap = 'round'; ctx.stroke();
+  }
+  if (L.objectives) drawObjectiveLabels(ctx);
+  ctx.strokeStyle = 'rgba(72,166,167,0.7)'; ctx.lineWidth = lw*2; ctx.strokeRect(0, 0, W, H);
+}
+
+// The boot sequence: console lines, some with progress bars, then Initiate launch
+const boot = { running: false, timers: [], lines: [], done: false, started: 0 };
+const BOOT_POOL = ['Injecting core rods', 'Calibrating reactor stabilizers', 'Syncing tactical overlay', 'Spooling paracausal buffers',
+  'Decrypting sitrep packet', 'Verifying licence keys', 'Aligning sensor array', 'Flushing coolant lines', 'Priming subaltern routines',
+  'Loading friend/foe tags', 'Mapping comms relays', 'Arming countermeasures'];
+const BOOT_CHECKS = ['NHP cascade check', 'Hull integrity', 'Weapon locks', 'Heat sinks', 'Targeting suite'];
+function bootScript() {
+  const pick = (list, n) => list.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).slice(0, n).map(x => x[1]);
+  const pilot = () => (net.name || (net.me && net.me.name) || 'Unregistered pilot').toUpperCase();
+  const frame = () => { const t = B.tokens.find(x => x.mine && x.side === 'pc') || B.tokens.find(x => x.mine); return t ? t.name.toUpperCase() : null; };
+  return [
+    { text: () => 'Initializing nano link', bar: 600 },
+    { text: () => 'Omninet handshake', bar: 450 },
+    { text: () => `Pilot link: ${pilot()} ↔ ${frame() || 'NO FRAME CLAIMED'}`, status: () => frame() ? 'OK' : 'STANDBY' },
+    ...pick(BOOT_POOL, 4).map((t, i) => ({ text: () => t + (i % 2 ? '...' : ''), bar: i % 2 ? 0 : 350 + Math.random()*200, status: () => 'DONE' })),
+    ...pick(BOOT_CHECKS, 2).map(t => ({ text: () => t + '...', status: () => 'NOMINAL' })),
+    { text: () => `Theatre map ▸ ${(S && S.name || 'unknown').toUpperCase()}`, status: () => 'LOADED' },
+    { text: () => `Biometrics: ${pilot()}`, status: () => 'ACCEPTED' },
+    { text: () => 'All systems nominal. Awaiting launch order.', final: true },
+  ];
+}
+const barText = pct => { const n = Math.round(pct / 100 * 20); return '[' + '█'.repeat(n) + '░'.repeat(20 - n) + '] ' + String(Math.round(pct)).padStart(3) + '%'; };
+function drawBoot() {
+  $('bootLog').innerHTML = boot.lines.map(l => {
+    if (l.final) return `<span class="final">&gt; ${esc(l.text)}</span>`;
+    const tail = l.pct != null ? ` <span class="bar">${barText(l.pct)}</span>` + (l.pct >= 100 ? ' <span class="ok">DONE</span>' : '')
+      : l.status ? ` <span class="${l.status === 'STANDBY' ? 'warn' : 'ok'}">${esc(l.status)}</span>` : '';
+    return `&gt; ${esc(l.text)}${tail}`;
+  }).join('\n');
+}
+function startBoot() {
+  if (boot.running) return;
+  const el = $('boot'); el.hidden = false; el.classList.remove('leaving');
+  Object.assign(boot, { running: true, done: false, lines: [], timers: [], started: performance.now() });
+  $('bootLaunch').hidden = true; $('bootSkip').hidden = false;
+  $('bootClock').textContent = 'T-' + new Date().toISOString().slice(11, 19);
+  const script = bootScript(), later = (ms, fn) => boot.timers.push(setTimeout(fn, ms));
+  if (reduceMotion()) { skipBoot(script); return; }
+  boot.script = script;
+  let i = 0;
+  const next = () => {
+    if (i >= script.length) { boot.done = true; return showLaunch(); }
+    const s = script[i++], line = { text: s.text(), final: s.final };
+    boot.lines.push(line);
+    if (s.bar) {   // a progress bar running to 100%
+      const t0 = performance.now(), dur = s.bar;
+      line.pct = 0;
+      const tick = () => { line.pct = Math.min(100, (performance.now() - t0) / dur * 100); drawBoot(); if (line.pct < 100) later(40, tick); else later(100, next); };
+      tick();
+    } else {
+      drawBoot();
+      later(80 + Math.random()*60, () => { if (s.status) line.status = s.status(); drawBoot(); later(60 + Math.random()*70, next); });
+    }
+  };
+  next();
+  later(5000, showLaunch);
+}
+// Initiate launch shows after about five seconds, once the lines are through
+function showLaunch() {
+  if (!boot.running || !boot.done || performance.now() - boot.started < 4900) return;
+  $('bootLaunch').hidden = false; $('bootSkip').hidden = true; $('bootLaunch').focus();
+}
+function skipBoot(script = boot.script) {
+  boot.timers.forEach(clearTimeout); boot.timers = [];
+  boot.lines = script.map(s => ({ text: s.text(), final: s.final, pct: s.bar ? 100 : null, status: s.status && s.status() }));
+  boot.done = true; boot.started = -1e9; drawBoot(); showLaunch();
+}
+function stopBoot() {
+  if (!boot.running && $('boot').hidden) return;
+  boot.timers.forEach(clearTimeout); boot.running = false; $('boot').hidden = true;
+}
+function launch() {
+  ui.launched = true; boot.timers.forEach(clearTimeout); boot.running = false;
+  const el = $('boot');
+  if (reduceMotion()) el.hidden = true; else { el.classList.add('leaving'); setTimeout(() => { el.hidden = true; el.classList.remove('leaving'); }, 460); }
+  if (net.role === 'player') api('briefing', { action: 'ready' }).then(r => r.state && handleState(r.state));
+  requestAnimationFrame(fitView);
+}
+$('bootSkip').onclick = () => skipBoot();
+$('bootLaunch').onclick = launch;
+window.addEventListener('keydown', e => {   // while the boot sequence shows: Esc skips it, Enter launches
+  if ($('boot').hidden || !$('joinDialog').hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); skipBoot(); }
+  else if (e.key === 'Enter' && !$('bootLaunch').hidden) { e.preventDefault(); e.stopImmediatePropagation(); launch(); }
+  else e.stopImmediatePropagation();
+}, true);
+
+// Shared pointing: during the briefing, the ruler and the area tools show on every screen, fading out after 15 seconds.
+// The server only relays them; nothing is saved.
+const markSend = { id: 0, at: 0, timer: null };
+function markData() {
+  const A = ui.area && computeArea();
+  if (A && A.cells.length) return { kind: A.kind, cells: A.cells.map(c => [c.q, c.r]), line: null, text: `${A.kind[0].toUpperCase() + A.kind.slice(1)} ${A.X}` };
+  const M = ui.ruler && computeRuler();
+  if (M) { const a = axToPx(M.a.q, M.a.r), b = axToPx(M.b.q, M.b.r); return { kind: 'ruler', cells: M.path.map(c => [c.q, c.r]), line: [[a.x, a.y], [b.x, b.y]], text: `Range ${M.d}` }; }
+  return null;
+}
+function sendMark(final) {
+  if (!inBriefing() || net.role === 'guest') return;
+  const now = performance.now();
+  if (!final && now - markSend.at < 120) { if (!markSend.timer) markSend.timer = setTimeout(() => { markSend.timer = null; sendMark(); }, 120); return; }
+  markSend.at = now; clearTimeout(markSend.timer); markSend.timer = null;
+  const d = markData(); if (d) api('mark', { ...d, screen: net.screen, id: markSend.id }).catch(() => {});
+}
+const MARK_COLS = ['72,166,167', '221,85,98', '243,222,44', '120,192,145', '130,177,255', '255,112,67'];
+const markCol = name => MARK_COLS[[...String(name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % MARK_COLS.length];
+function drawMarks(ctx, labels) {
+  const now = performance.now();
+  for (const [k, m] of ui.marks) {
+    const age = (now - m.at) / MARK_MS; if (age >= 1) { ui.marks.delete(k); continue; }
+    const col = markCol(m.from), a = 1 - age, cells = m.cells.map(([q, r]) => cellAt(q, r));
+    ctx.save(); ctx.globalAlpha = a;
+    if (cells.length) { footprintPath(ctx, cells, HEX*0.9); ctx.fillStyle = `rgba(${col},0.3)`; ctx.fill(); ctx.strokeStyle = `rgba(${col},0.9)`; ctx.lineWidth = HEX*0.04; ctx.stroke(); }
+    if (m.line) {
+      ctx.beginPath(); ctx.moveTo(...m.line[0]); ctx.lineTo(...m.line[1]); ctx.strokeStyle = `rgb(${col})`; ctx.lineWidth = HEX*0.07; ctx.lineCap = 'round'; ctx.stroke();
+    }
+    ctx.restore();
+    const at = m.line ? { x: m.line[1][0], y: m.line[1][1] } : cells.length ? centroid(cells) : null;
+    if (at && a > 0.15) labels.push({ x: at.x, y: at.y, text: `${m.from}: ${m.text}`, col: `rgba(${col},${a})` });
+  }
+  if (ui.marks.size) requestRender();
+}
+
+/* =========================================================================
    SHARED BATTLE  (with Battlemap.py's server: every screen plays on the same battle)
    ========================================================================= */
 function connect() {   // the live feed: the server sends this screen's view whenever anything changes
@@ -1745,6 +2119,10 @@ function connect() {   // the live feed: the server sends this screen's view whe
   if (net.gm) q.set('gm', net.gm);
   const es = net.es = new EventSource('api/events?' + q);
   es.onmessage = e => { setSaveStatus('Live ✓', 'ok'); handleState(JSON.parse(e.data)); };
+  es.addEventListener('mark', e => {   // someone pointing something out during the briefing
+    const m = JSON.parse(e.data); if (m.screen === net.screen) return;
+    ui.marks.set(m.screen + '/' + m.id, { ...m, at: performance.now() }); requestRender();
+  });
   es.onerror = () => setSaveStatus('Reconnecting to the server…', 'bad');
 }
 const refreshState = () => api('state').then(handleState).catch(() => {});
@@ -1765,6 +2143,7 @@ async function applyState(st) {
   if (st.version < net.version) return;
   const prevRole = net.role;
   net.version = st.version; net.role = st.you.role; net.name = st.you.name; net.players = st.players || [];
+  net.brief = st.briefing || null;
   showLinks(st.links || []);
   if (net.gm && net.role !== 'gm') { net.gm = null; sessionStorage.removeItem('lhm_gm'); }       // unlock no longer valid
   if (net.me && !st.you.name) { net.me = null; localStorage.removeItem('lhm_player'); }        // player no longer known
@@ -1800,6 +2179,7 @@ async function applyState(st) {
   }
   if (ui.atMenu) showMenu();
   else if (menuShown || $('battle').style.display !== 'grid') { showBattleView(); setTool(ui.tool); }
+  updateBriefing();
   commitView();
 }
 // Send what this screen changed since the server's last state; the server checks each change
@@ -1914,7 +2294,7 @@ function setMode(gm) {
   undoStack = []; redoStack = []; updateUndoBtns();
   if (!gm) { clearMeasure(); ui.trails = []; }
   setTool(ui.tool);
-  if (S) commitView(); else if (menuShown) showMenu();
+  if (S) { updateBriefing(); commitView(); } else if (menuShown) showMenu();
 }
 async function checkPasscode(code) {
   try {

@@ -106,8 +106,19 @@ ART_RE = re.compile(r"^[Tt]okens/[^/]+$")
 
 TOKEN_DEFAULTS = {"floor": 0, "speed": None, "limit": False, "turn": False, "moved": 0, "threat": 1}
 
+# The briefing before combat. Layers decide what the players' simplified map shows; a layer that's off is never sent to them.
+# Enemy information starts hidden: the GM chooses what to show.
+LAYERS = {"height": True, "cover": True, "deploy": True, "objectives": True, "extract": True, "hazards": True,
+          "enemy": False, "enemies": False}
+LAYER_ZONES = {"deploy": "deploy", "enemy": "enemy", "objective": "objectives", "extract": "extract"}   # zone type -> its layer
+SITREPS = ("Basic Combat", "Control", "Escort", "Extraction", "Gauntlet", "Holdout", "Recon")   # the core book's, from lancer-data
+MARK_KEEP = 40                         # shared marks are only relayed, never saved: just the last few, for screens catching up
+
 changed = threading.Condition()        # guards everything below; notified on every change
 state = {"battle": None, "players": {}, "version": 1, "mapVersion": 1}
+online = {}                            # player id -> live feeds open, for the GM's ready roster
+marks = []                             # recent shared marks: {"seq", ...}
+mark_seq = 0
 BOOT = secrets.token_hex(4)           # changes on every start, so screens know to reload everything
 gm_sessions = set()
 failed_unlocks = {}                    # ip -> (failures in a row, time of the last one)
@@ -121,6 +132,8 @@ def load_state():
         for t in (state["battle"] or {}).get("tokens", []):
             for k, v in TOKEN_DEFAULTS.items():    # saved before tokens had these
                 t.setdefault(k, v)
+        if state["battle"]:   # a battle saved before there were briefings is already under way
+            state["battle"]["briefing"] = clean_briefing(state["battle"].get("briefing"), "combat")
         state["players"] = {str(k): str(v) for k, v in (saved.get("players") or {}).items()}
     except (OSError, ValueError, AttributeError):
         pass
@@ -149,11 +162,16 @@ def save_soon():
 
 def bump(map_changed=False):
     """Call with `changed` held after changing the battle"""
+    touch(map_changed)
+    save_soon()
+
+
+def touch(map_changed=False):
+    """Call with `changed` held: every screen gets a fresh view, but nothing needs saving (who's online)"""
     state["version"] += 1
     if map_changed:
         state["mapVersion"] += 1
     changed.notify_all()
-    save_soon()
 
 
 def is_num(v):
@@ -199,6 +217,106 @@ def clean_token(raw, base=None):
     return t
 
 
+def text(v, n):
+    return v.strip()[:n] if isinstance(v, str) else ""
+
+
+def clean_briefing(raw, phase="briefing", map_name=""):
+    """The briefing as saved with the battle: phase, mission, layers, revealed enemies and who's ready"""
+    raw = raw if isinstance(raw, dict) else {}
+    m = raw.get("mission") if isinstance(raw.get("mission"), dict) else {}
+    layers = raw.get("layers") if isinstance(raw.get("layers"), dict) else {}
+    return {
+        "phase": raw["phase"] if raw.get("phase") in ("briefing", "combat") else phase,
+        "mission": {"name": text(m.get("name"), 60) or text(map_name, 60), "sitrep": m.get("sitrep") if m.get("sitrep") in SITREPS else "",
+                    "objectives": text(m.get("objectives"), 800), "note": text(m.get("note"), 1500)},
+        "layers": {k: layers[k] if isinstance(layers.get(k), bool) else v for k, v in LAYERS.items()},
+        "reveal": [i for i in raw.get("reveal") or [] if isinstance(i, int) and not isinstance(i, bool)][:200],
+        "ready": [p for p in raw.get("ready") or [] if isinstance(p, str)][:100],
+    }
+
+
+def in_briefing():
+    b = state["battle"]
+    return bool(b) and b["briefing"]["phase"] == "briefing"
+
+
+def briefing_map(m, layers):
+    """The simplified map the players get during the briefing: only the layers the GM has turned on"""
+    keep = {k: m.get(k) for k in ("version", "name", "cols", "rows", "showGrid", "gridOpacity")}
+    zones = m.get("zones") if isinstance(m.get("zones"), dict) else {}
+    return dict(keep, bg=None, bgOpacity=1, objects=[], lines=[], nextId=1,
+                cells=(m.get("cells") or {}) if layers["cover"] else {},
+                effects=(m.get("effects") or {}) if layers["hazards"] else {},
+                floors=(m.get("floors") or {}) if layers["height"] else {},
+                edges=(m.get("edges") or {}) if layers["height"] else {},
+                zones={k: v for k, v in zones.items() if LAYER_ZONES.get(v) and layers[LAYER_ZONES[v]]})
+
+
+def sees_token(role, t, br):
+    """Hidden tokens only go to the GM; during the briefing players see their side and the enemies the GM reveals"""
+    if role == "gm":
+        return True
+    if t["hidden"]:
+        return False
+    if br["phase"] != "briefing" or t["side"] in PLAYER_SIDES:
+        return True
+    return br["layers"]["enemies"] and t["id"] in br["reveal"]
+
+
+def briefing_action(role, pid, body):
+    """Changes to the briefing. Only the GM runs it; players (and the table) just say they're ready"""
+    b = state["battle"]
+    if not b:
+        return "No battle is running"
+    br, action = b["briefing"], body.get("action")
+    if action == "ready":
+        if br["phase"] != "briefing":
+            return None
+        if role == "player" and pid not in br["ready"]:
+            br["ready"].append(pid)
+            bump()
+        return None
+    if role != "gm":
+        return "Only the GM can do that"
+    if action == "phase" and body.get("phase") in ("briefing", "combat"):
+        if br["phase"] != body["phase"]:
+            br["phase"] = body["phase"]
+            br["ready"] = []
+            b["log"] = (b["log"] + [{"at": int(time.time() * 1000), "gm": False,
+                                     "text": "Operation commenced" if br["phase"] == "combat" else "Back to the briefing"}])[-40:]
+            bump(map_changed=True)   # the players' map changes between the briefing's and the full one
+        return None
+    if action == "mission":
+        br["mission"] = clean_briefing({"mission": dict(br["mission"], **(body.get("mission") or {}))})["mission"]
+        bump()
+        return None
+    if action == "layers" and isinstance(body.get("layers"), dict):
+        br["layers"] = clean_briefing({"layers": dict(br["layers"], **body["layers"])})["layers"]
+        bump(map_changed=True)
+        return None
+    if action == "reveal":
+        ok = {t["id"] for t in b["tokens"] if not t["hidden"] and t["side"] not in PLAYER_SIDES}
+        br["reveal"] = [i for i in clean_briefing({"reveal": body.get("reveal")})["reveal"] if i in ok]
+        bump()
+        return None
+    return "Unknown briefing action"
+
+
+def clean_mark(role, pid, body):
+    """A shared mark from the measure tools: just what to draw, checked and kept small"""
+    num = lambda v, lo, hi: is_num(v) and lo <= v <= hi
+    cells = [[int(c[0]), int(c[1])] for c in (body.get("cells") or [])[:400]
+             if isinstance(c, list) and len(c) == 2 and num(c[0], -300, 300) and num(c[1], -300, 300)]
+    line = body.get("line")
+    line = [[float(p[0]), float(p[1])] for p in line] if isinstance(line, list) and len(line) == 2 and all(
+        isinstance(p, list) and len(p) == 2 and num(p[0], -1e5, 1e5) and num(p[1], -1e5, 1e5) for p in line) else None
+    who = "GM" if role == "gm" else state["players"].get(pid) if pid else "Table"
+    return {"screen": text(body.get("screen"), 16), "id": int(body["id"]) % 1000 if num(body.get("id"), 0, 1e9) else 0,
+            "kind": body.get("kind") if body.get("kind") in ("ruler", "line", "cone", "blast", "burst") else "ruler",
+            "cells": cells, "line": line, "text": text(body.get("text"), 40), "from": who or "Player"}
+
+
 def clean_log(entries, allow_gm):
     out = []
     for e in entries if isinstance(entries, list) else []:
@@ -232,13 +350,20 @@ def view_for(role, pid):
         out["players"] = [{"id": k, "name": v} for k, v in sorted(state["players"].items(), key=lambda kv: kv[1].lower())]
         out["links"] = links()
     if b:
-        gm = role == "gm"
+        gm, br = role == "gm", b["briefing"]
         out["mapName"] = (b.get("map") or {}).get("name")
         out["nextId"] = b["nextId"]
+        out["briefing"] = {"phase": br["phase"], "mission": br["mission"], "layers": br["layers"], "sitreps": SITREPS,
+                           "ready": bool(pid) and pid in br["ready"]}
+        if gm:   # who has launched, who is still booting
+            out["briefing"]["reveal"] = br["reveal"]
+            out["briefing"]["roster"] = [{"name": state["players"][p], "ready": p in br["ready"], "online": online.get(p, 0) > 0}
+                                         for p in sorted(state["players"], key=lambda p: state["players"][p].lower())
+                                         if online.get(p, 0) > 0 or p in br["ready"]]
         out["tokens"] = [dict({k: t[k] for k in ("id",) + FIELDS},
                               owner=state["players"].get(t["owner"]) if t.get("owner") else None,
                               mine=bool(pid) and t.get("owner") == pid, **({"ownerId": t.get("owner")} if gm else {}))
-                         for t in b["tokens"] if gm or not t["hidden"]]
+                         for t in b["tokens"] if sees_token(role, t, br)]
         out["log"] = [e for e in b["log"] if gm or not e.get("gm")]
     return out
 
@@ -343,7 +468,8 @@ def new_battle(body):
         tokens.append(t)
     next_id = int(body["nextId"]) if is_num(body.get("nextId")) else 1
     state["battle"] = {"map": body["map"], "tokens": tokens, "nextId": max([next_id, 1] + [i + 1 for i in ids]),
-                       "log": clean_log(body.get("log"), True)}
+                       "log": clean_log(body.get("log"), True),
+                       "briefing": clean_briefing(body.get("briefing"), "briefing", (body["map"] or {}).get("name"))}
     bump(map_changed=True)
 
 
@@ -392,32 +518,51 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 self.send_json(200, view_for(*self.identity()))
         elif url.path == "/api/map":
             with changed:
-                b = state["battle"]
-                self.send_json(200, {"mapVersion": state["mapVersion"], "map": b and b["map"]})
+                b, (role, _) = state["battle"], self.identity()
+                m = b and b["map"]
+                if m and in_briefing() and role != "gm":
+                    m = briefing_map(m, b["briefing"]["layers"])
+                self.send_json(200, {"mapVersion": state["mapVersion"], "map": m, "briefing": in_briefing() and role != "gm"})
         elif url.path == "/api/events":
             self.event_stream(urllib.parse.parse_qs(url.query))
         else:
             super().do_GET()
 
     def event_stream(self, query):
-        """Server-sent events: the screen's view of the battle, every time it changes"""
+        """Server-sent events: the screen's view of the battle, every time it changes, and the briefing's shared marks"""
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
         self.end_headers()
         last = None
-        while True:
-            with changed:
-                if state["version"] == last:
-                    changed.wait(timeout=15)
-                payload = None
-                if state["version"] != last:
-                    last = state["version"]
-                    payload = json.dumps(view_for(*self.identity(query)))
-            try:
-                self.wfile.write((f"data: {payload}\n\n" if payload else ": ping\n\n").encode())
-                self.wfile.flush()
-            except OSError:
-                return
+        with changed:
+            _, pid = self.identity(query)
+            last_mark = mark_seq
+            if pid:   # the GM's roster shows who is connected
+                online[pid] = online.get(pid, 0) + 1
+                touch()
+        try:
+            while True:
+                with changed:
+                    if state["version"] == last and mark_seq == last_mark:
+                        changed.wait(timeout=15)
+                    out = ""
+                    if state["version"] != last:
+                        last = state["version"]
+                        out += f"data: {json.dumps(view_for(*self.identity(query)))}\n\n"
+                    for mk in marks:
+                        if mk["seq"] > last_mark:
+                            out += f"event: mark\ndata: {json.dumps(mk)}\n\n"
+                    last_mark = mark_seq
+                try:
+                    self.wfile.write((out or ": ping\n\n").encode())
+                    self.wfile.flush()
+                except OSError:
+                    return
+        finally:
+            if pid:
+                with changed:
+                    online[pid] = online.get(pid, 1) - 1
+                    touch()
 
     def send_head(self):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
@@ -442,6 +587,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/gm-unlock":
             self.unlock(body)
             return
+        if path == "/api/mark":   # relayed to every screen straight away, never saved, so it answers without the state
+            global mark_seq
+            with changed:
+                role, pid = self.identity()
+                if not in_briefing() or role == "guest":
+                    self.send_json(403, {"ok": False})
+                    return
+                mark_seq += 1
+                marks.append(dict(clean_mark(role, pid, body), seq=mark_seq))
+                del marks[:-MARK_KEEP]
+                changed.notify_all()
+            self.send_json(200, {"ok": True})
+            return
         if path == "/api/join":
             name = str(body.get("name") or "").strip()[:24]
             if not name:
@@ -463,6 +621,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 result = dict(apply_changes(role, pid, body), ok=True)
             elif path == "/api/claim":
                 err = claim(role, pid, body)
+                result = {"ok": not err, "error": err}
+            elif path == "/api/briefing":
+                err = briefing_action(role, pid, body)
                 result = {"ok": not err, "error": err}
             elif path in ("/api/battle", "/api/map") and role != "gm":
                 result = {"ok": False, "error": "Only the GM can do that"}

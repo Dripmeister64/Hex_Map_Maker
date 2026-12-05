@@ -50,6 +50,17 @@ The pattern is printed in the terminal window when `Battlemap.py` starts. It's k
 
 The sidebar's sections are dropdowns, here and in the map maker: click a heading to fold it away. Each device remembers which ones it keeps open. All the on/off settings are together under **Options**; the ones for one token are with that token.
 
+### The briefing
+
+A new battle starts with a **briefing**, so the table can talk tactics before the shooting starts. It needs the server, so start the battlemap with `Battlemap.py`.
+
+- **Boot sequence**: a player who opens the battle during the briefing sees their mech's systems come online, with their name and claimed mech in the lines. After a few seconds, **Initiate launch** takes them into the briefing. `Esc` skips the animation; with reduced motion turned on in the device's settings, it's skipped for you. Joining or reloading once combat has started goes straight to the battle
+- **The briefing map** is a simplified view that fits the screen: each floor a step lighter, thin lines at the climbs, cover as plain blocks, and the zones in their colours. The tokens stay put
+- **The mission** is beside the map: the operation's name, its SITREP (the mission types from the core book), the objectives and a short sitrep
+- **Pointing things out**: the ruler (right-drag) and the Line, Cone, Blast and Burst tools show on every screen, with the name of whoever is pointing, and fade after 15 seconds
+- **The GM runs it** from GM mode: type the mission, and choose what the players see: terrain height, cover, player and enemy deployment, objectives, extraction, difficult and dangerous terrain, and which enemy tokens to reveal. A layer that's off is never sent to the players' screens. Enemy deployment and enemy tokens start hidden. **Pilots** shows who has launched and who is still booting
+- **Commence operation** (top bar, GM mode) starts combat on every screen. **Back to the briefing**, under GM mode, goes back. Battles that were already running when you update carry on in combat
+
 ### Turns and movement limits
 
 **Start turn** in the top bar (or `T`) highlights your mech and every ally and deployable you have claimed, with a gold ring, until you press **End turn**. Anything you claim or deploy during your turn joins it. In GM mode and on the table screen, it acts for the selected token and everything played by the same person. Without a server, it acts for the selected token only.
