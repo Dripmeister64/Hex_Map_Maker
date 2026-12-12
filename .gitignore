@@ -9,6 +9,8 @@ battle_state.newer-version.json
 Tokens/*
 tokens/*
 !Tokens/.gitkeep
+# pictures uploaded during play (token images, map backgrounds), kept by the server as files
+Images/
 # Lancer NPC data (.lcp files, as COMP/CON uses them): purchased content, used locally, never committed
 NPCs/*
 npcs/*

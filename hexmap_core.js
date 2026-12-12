@@ -1071,6 +1071,16 @@ function readImageFile(file) {
     fr.readAsDataURL(file);
   });
 }
+// With the server, pictures (map backgrounds, token images) are kept as files and only their address, "Images/...",
+// is in the map or battle. Saving to a file puts the picture itself back in, so the file works anywhere.
+async function inlineImage(src) {
+  if (typeof src !== 'string' || !src.startsWith('Images/')) return src;
+  try {
+    const r = await fetch(src); if (!r.ok) return src;
+    const blob = await r.blob();
+    return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+  } catch (e) { return src; }
+}
 /* Save versions. Every saved map and battle carries the version of its format. When the format changes,
    raise the number and add a step below that turns the old shape into the new one: every file, autosave and
    server copy is read through upgradeMap / upgradeBattle, so old saves keep opening. A save from a newer

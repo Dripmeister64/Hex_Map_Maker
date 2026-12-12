@@ -9,7 +9,12 @@ function download(blob, name) {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 const safeName = () => (S.name || 'battle').replace(/[^\w\- ]+/g, '').trim() || 'battle';
-function saveToFile() { download(new Blob([JSON.stringify(battleData())], { type: 'application/json' }), safeName() + '.battle.json'); toast('Battle saved to file'); }
+async function saveToFile() {
+  const d = battleData();
+  d.map = { ...d.map, bg: await inlineImage(d.map.bg) };
+  d.tokens = await Promise.all(d.tokens.map(async t => ({ ...t, img: await inlineImage(t.img) })));
+  download(new Blob([JSON.stringify(d)], { type: 'application/json' }), safeName() + '.battle.json'); toast('Battle saved to file');
+}
 
 let savedBattle = null, makerMap = null, menuShown = false;
 async function openFile(f) {
@@ -55,8 +60,9 @@ window.addEventListener('drop', e => {
   if (ui.gm && f && /\.json$/i.test(f.name)) openFile(f);
 });
 
-// Hand the map to the Map Maker; it comes back with "Back to battle" and the tokens are kept
-const mapContent = m => m && JSON.stringify([m.cols, m.rows, m.cells, m.zones, m.objects, m.bg]);
+// Hand the map to the Map Maker; it comes back with "Back to battle" and the tokens are kept.
+// The background isn't compared: the server keeps it as a file, so the same picture can be written two ways.
+const mapContent = m => m && JSON.stringify([m.cols, m.rows, m.cells, m.zones, m.objects]);
 async function editMap() {
   if (!ui.gm) return;
   const current = await store.get('autosave').catch(() => null);
