@@ -8,6 +8,8 @@ Run `python Battlemap.py` to play, or `python Map_maker.py` to build maps. Each 
 
 Running through the server lets both pages share saved data, which the battlemap's **Edit map** button needs. It's also what lets several screens play on the same battle (see [Playing together](#playing-together)). You can still open the `.html` files directly. Map and battle files work either way, but Edit map won't work reliably and only that one screen can play.
 
+The battlemap's code and look are in the `battlemap` folder. Keep it next to `Battlemap.html` if you copy or move the files.
+
 > Maps you autosaved before the server existed are still in the old copy that opens from disk. Open `Map_maker.html` directly and use **Save to file**, then open that file from the server version.
 
 ## Map Maker
