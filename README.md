@@ -128,6 +128,13 @@ Players on the same Wi-Fi can join from their own laptop, tablet or phone: `Batt
 
 The rulebook doesn't pin down hex shapes for large tokens or cones. These are the common choices, matching how most virtual tabletops draw them.
 
+These rules are checked by automatic tests, so a change to the app can't quietly break them. The tests also check that hidden tokens and GM notes never reach a player's screen. To run them yourself (no installs needed beyond Node.js and Python):
+
+```
+node --test
+python -m unittest discover tests
+```
+
 | Action | Control |
 | --- | --- |
 | Move tokens / Line / Cone / Blast / Burst | `1` / `2` / `3` / `4` / `5` |
