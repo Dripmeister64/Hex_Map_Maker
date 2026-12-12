@@ -19,6 +19,7 @@ store.init().then(async () => {
   }
   if (fromEditor) { await returnFromEditor(); return; }
   const b = await store.get('battle').catch(() => null);
-  if (b && b.map) setBattle(normalizeMap(b.map), b.tokens, b.nextId, b.log);
-  else showMenu();
+  let saved = null;
+  try { saved = b && b.map ? upgradeBattle(b) : null; } catch (err) { toast(err.message); }
+  if (saved) setBattle(saved.map, saved.tokens, saved.nextId, saved.log); else showMenu();
 });
