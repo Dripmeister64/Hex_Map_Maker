@@ -1069,6 +1069,16 @@ function readImageFile(file) {
     fr.readAsDataURL(file);
   });
 }
+// With the server, pictures (map backgrounds, token images) are kept as files and only their address, "Images/...",
+// is in the map or battle. Saving to a file puts the picture itself back in, so the file works anywhere.
+async function inlineImage(src) {
+  if (typeof src !== 'string' || !src.startsWith('Images/')) return src;
+  try {
+    const r = await fetch(src); if (!r.ok) return src;
+    const blob = await r.blob();
+    return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); });
+  } catch (e) { return src; }
+}
 function normalizeMap(d) {
   if (!d || typeof d !== 'object' || !(d.cols >= 1) || !(d.rows >= 1)) throw new Error('Not a valid map file');
   return {

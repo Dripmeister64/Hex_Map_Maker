@@ -10,7 +10,9 @@ once: everyone on the same Wi-Fi opens the link it prints. Every change goes
 through the server, which checks who is allowed to make it and sends the result
 to every screen. Players only ever receive what they are allowed to see, so
 hidden tokens never reach their devices. The battle is kept in
-battle_state.json, so restarting the server doesn't lose it.
+battle_state.json, so restarting the server doesn't lose it. Pictures (token
+images and map backgrounds) are kept as files in the Images folder, and the
+battle only holds their address, so a move doesn't resend or resave them.
 
 Who a screen is:
   GM      unlocked with the GM pattern; can do everything
@@ -23,7 +25,9 @@ keypad (1 2 3 / 4 5 6 / 7 8 9). It lives in gm_passcode.txt next to this file
 as the dots in the order you draw them, e.g. 14789. The file is created with
 a random pattern the first time, and you can change it to any pattern you like.
 """
+import base64
 import functools
+import hashlib
 import hmac
 import http.server
 import json
@@ -47,6 +51,12 @@ SERVED = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".svg", ".webp", ".ic
 TOKEN_DIRS = ("Tokens", "tokens")
 ART_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
 MAX_BODY = 60 * 1024 * 1024           # maps carry their background image, so allow big uploads
+# Uploaded pictures (token images, map backgrounds) are kept here as files named after their content, and the
+# battle only holds "Images/<name>". Git ignores the folder.
+IMAGE_DIR = ROOT / "Images"
+IMAGE_TYPES = {"png": (b"\x89PNG\r\n\x1a\n",), "jpg": (b"\xff\xd8\xff",), "webp": (b"RIFF",)}
+DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp);base64,")
+IMAGE_RE = re.compile(r"^Images/[0-9a-f]{32}\.(png|jpg|webp)$")
 
 
 def token_art():
@@ -57,6 +67,49 @@ def token_art():
                            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in ART_TYPES)
             return name, files
     return None, []
+
+
+def image_kind(data):
+    """png, jpg or webp from the file's first bytes, or None"""
+    for kind, starts in IMAGE_TYPES.items():
+        if any(data.startswith(s) for s in starts) and (kind != "webp" or data[8:12] == b"WEBP"):
+            return kind
+    return None
+
+
+def store_image(url):
+    """A picture from a browser, as the address of its file in Images/. A data URL is saved to a file (the same
+    picture always gets the same name, so it's only stored once); an address of a file that's there is kept.
+    Anything else that is a picture stays as it was, and the rest is dropped (None)."""
+    if not isinstance(url, str):
+        return None
+    if IMAGE_RE.match(url):
+        return url if (ROOT / url).is_file() else None
+    m = DATA_URL_RE.match(url)
+    if m:
+        try:
+            data = base64.b64decode(url[m.end():], validate=True)
+        except ValueError:
+            return None
+        kind = image_kind(data)
+        if not kind:
+            return None
+        name = f"{hashlib.sha256(data).hexdigest()[:32]}.{kind}"
+        path = IMAGE_DIR / name
+        if not path.is_file():
+            IMAGE_DIR.mkdir(exist_ok=True)
+            tmp = path.with_suffix(".tmp")
+            tmp.write_bytes(data)
+            tmp.replace(path)
+        return "Images/" + name
+    return url if url.startswith("data:image/") else None
+
+
+def store_map_images(m):
+    """The map with its background picture kept as a file"""
+    if isinstance(m, dict) and m.get("bg") is not None:
+        m["bg"] = store_image(m["bg"])
+    return m
 
 
 def gm_passcode():
@@ -134,6 +187,13 @@ def load_state():
                 t.setdefault(k, v)
         if state["battle"]:   # a battle saved before there were briefings is already under way
             state["battle"]["briefing"] = clean_briefing(state["battle"].get("briefing"), "combat")
+            # saved before pictures were kept as files: move them out of the battle
+            before = (state["battle"].get("map") or {}).get("bg"), [t.get("img") for t in state["battle"]["tokens"]]
+            store_map_images(state["battle"].get("map"))
+            for t in state["battle"]["tokens"]:
+                t["img"] = store_image(t.get("img"))
+            if before != ((state["battle"].get("map") or {}).get("bg"), [t["img"] for t in state["battle"]["tokens"]]):
+                save_soon()
         state["players"] = {str(k): str(v) for k, v in (saved.get("players") or {}).items()}
     except (OSError, ValueError, AttributeError):
         pass
@@ -208,8 +268,8 @@ def clean_token(raw, base=None):
         t["threat"] = max(1, min(99, int(round(raw["threat"]))))
     if is_num(raw.get("moved")):
         t["moved"] = max(0, min(999, int(round(raw["moved"]))))
-    if "img" in raw and (raw["img"] is None or (isinstance(raw["img"], str) and raw["img"].startswith("data:image/"))):
-        t["img"] = raw["img"]
+    if "img" in raw:   # a picture that can't be used keeps the one it had
+        t["img"] = None if raw["img"] is None else store_image(raw["img"]) or t["img"]
     if isinstance(raw.get("hidden"), bool):
         t["hidden"] = raw["hidden"]
     if "art" in raw and (raw["art"] is None or (isinstance(raw["art"], str) and ART_RE.match(raw["art"]))):
@@ -467,7 +527,7 @@ def new_battle(body):
         ids.add(t["id"])
         tokens.append(t)
     next_id = int(body["nextId"]) if is_num(body.get("nextId")) else 1
-    state["battle"] = {"map": body["map"], "tokens": tokens, "nextId": max([next_id, 1] + [i + 1 for i in ids]),
+    state["battle"] = {"map": store_map_images(body["map"]), "tokens": tokens, "nextId": max([next_id, 1] + [i + 1 for i in ids]),
                        "log": clean_log(body.get("log"), True),
                        "briefing": clean_briefing(body.get("briefing"), "briefing", (body["map"] or {}).get("name"))}
     bump(map_changed=True)
@@ -637,7 +697,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 if not isinstance(body.get("map"), dict):
                     result = {"ok": False, "error": "No map"}
                 elif state["battle"]:
-                    state["battle"]["map"] = body["map"]
+                    state["battle"]["map"] = store_map_images(body["map"])
                     bump(map_changed=True)
                     result = {"ok": True}
                 else:

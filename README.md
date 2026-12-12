@@ -77,6 +77,7 @@ Players on the same Wi-Fi can join from their own laptop, tablet or phone: `Batt
 - The screen on the computer running `Battlemap.py` is the **table screen**: without a name, it moves every player and ally token, for players sitting at the table. Other devices can watch without a name, but have to join to move anything
 - The GM unlocks on any screen with the pattern. Each screen has its own mode, so players stay in the player view on theirs
 - The battle is kept by the server in `battle_state.json` (git-ignored), so it survives restarting `Battlemap.py`
+- Pictures you add during play (token images and the map's background) are kept as files in an `Images` folder next to `Battlemap.html`, also git-ignored. The battle only holds their name, so moving a token stays quick on phones, however many pictures there are. **Save battle to file** and the Map Maker's **Save to file** put the pictures back into the file, so it still opens anywhere
 - Only use this on a network you trust, like your home Wi-Fi: anyone on the same network can open the link
 
 | | Table screen | Player (joined by name) | GM mode |

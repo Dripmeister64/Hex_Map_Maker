@@ -770,7 +770,10 @@ function exportPNG() {
   const x = c.getContext('2d'); x.scale(k, k); drawMap(x, { lw: 1.5, live: false });
   c.toBlob(b => { download(b, safeName() + '.png'); toast('PNG exported'); });
 }
-function saveToFile() { download(new Blob([JSON.stringify(S)], { type: 'application/json' }), safeName() + '.hexmap.json'); toast('Map file saved'); }
+async function saveToFile() {
+  const map = { ...S, bg: await inlineImage(S.bg) };   // a background kept by the server goes into the file itself
+  download(new Blob([JSON.stringify(map)], { type: 'application/json' }), safeName() + '.hexmap.json'); toast('Map file saved');
+}
 
 /* =========================================================================
    MENU

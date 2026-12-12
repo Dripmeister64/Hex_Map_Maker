@@ -9,6 +9,7 @@ Notes for Claude when working on Hex Map Maker, a hex battlemap builder and batt
 - `hexmap_core.js`: shared hex logic (grid maths, climbs, floors, movement, cover) used by both pages
 - `hexmap_server.py`: small local web server. It shares saved data between the pages, keeps the running battle in `battle_state.json`, checks the GM pattern (`gm_passcode.txt`) and filters hidden tokens out of what players receive
 - `Tokens/`: local token art, git-ignored apart from `.gitkeep`
+- `Images/`: pictures uploaded during play (token images, map backgrounds), saved by the server under a name taken from their content. The battle holds only `Images/<name>`. Git-ignored and created on demand
 - `README.md`: the user guide. Keep it up to date when features or controls change
 
 ## Conventions
@@ -16,6 +17,8 @@ Notes for Claude when working on Hex Map Maker, a hex battlemap builder and batt
 - Plain HTML/JS pages with no build step, and a Python standard-library server with no dependencies
 - Lancer rules the app applies are written down in the README's "Lancer rules used" table. Update it when rule handling changes
 - GM-only information (hidden tokens and similar) must never be sent to a screen that isn't in GM mode. The server enforces this, not the browser
+- Never commit purchased Lancer material (rulebooks, .lcp data, token art) or uploaded pictures. Morten isn't sure of the rights to share them
+- Pictures don't travel in the battle state: the server turns data URLs into files in `Images/` (`store_image`). Saving to a file turns them back into data URLs (`inlineImage` in `hexmap_core.js`)
 - README text: short, plain sentences, written for the players and GM rather than developers
 
 ## Pre-combat briefing stage

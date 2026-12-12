@@ -8,3 +8,5 @@ battle_state.tmp
 Tokens/*
 tokens/*
 !Tokens/.gitkeep
+# pictures uploaded during play (token images, map backgrounds), kept by the server as files
+Images/
