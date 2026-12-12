@@ -239,18 +239,56 @@ failed_unlocks = {}                    # ip -> (failures in a row, time of the l
 unlock_lock = threading.Lock()
 
 
+# battle_state.json carries the version of its format, the same number as the battle files (BATTLE_VERSION in
+# hexmap_core.js). When the format changes, raise it and add a step that turns the old shape into the new one.
+BATTLE_VERSION = 2
+
+
+def upgrade_1_to_2(saved):
+    """Version 2 added the briefing, and tokens gained floor, speed, turn, threat and so on"""
+    b = saved.get("battle")
+    if b:
+        for t in b.get("tokens", []):
+            for k, v in TOKEN_DEFAULTS.items():
+                t.setdefault(k, v)
+        b["briefing"] = clean_briefing(b.get("briefing"), "combat")   # a battle from before briefings is already under way
+    return saved
+
+
+UPGRADES = {1: upgrade_1_to_2}   # version n -> n + 1
+
+
+def upgrade_state(saved):
+    v = saved.get("version")
+    v = v if isinstance(v, int) and v >= 1 else 1   # saved before there were versions
+    if v > BATTLE_VERSION:
+        raise ValueError(f"{STATE_FILE.name} was saved by a newer version of Hex Map Maker (version {v}, "
+                         f"this one reads up to {BATTLE_VERSION})")
+    while v < BATTLE_VERSION:
+        saved = UPGRADES[v](saved)
+        v += 1
+    saved["version"] = v
+    return saved
+
+
 def load_state():
     try:
         saved = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-        state["battle"] = saved.get("battle")
-        for t in (state["battle"] or {}).get("tokens", []):
-            for k, v in TOKEN_DEFAULTS.items():    # saved before tokens had these
-                t.setdefault(k, v)
-        if state["battle"]:   # a battle saved before there were briefings is already under way
-            state["battle"]["briefing"] = clean_briefing(state["battle"].get("briefing"), "combat")
-        state["players"] = {str(k): str(v) for k, v in (saved.get("players") or {}).items()}
-    except (OSError, ValueError, AttributeError):
-        pass
+    except (OSError, ValueError):
+        return
+    try:
+        saved = upgrade_state(saved)
+    except ValueError as e:   # keep a copy rather than saving over it
+        backup = STATE_FILE.with_name(STATE_FILE.stem + ".newer-version.json")
+        STATE_FILE.replace(backup)
+        print(f"WARNING: {e}. Starting without the running battle; it was moved to {backup.name}.")
+        return
+    except (AttributeError, TypeError):
+        return
+    state["battle"] = saved.get("battle")
+    if state["battle"]:
+        state["battle"]["briefing"] = clean_briefing(state["battle"].get("briefing"), "combat")
+    state["players"] = {str(k): str(v) for k, v in (saved.get("players") or {}).items()}
 
 
 _save_timer = None
@@ -264,7 +302,7 @@ def save_soon():
 
     def write():
         with changed:
-            data = json.dumps({"battle": state["battle"], "players": state["players"]})
+            data = json.dumps({"version": BATTLE_VERSION, "battle": state["battle"], "players": state["players"]})
         tmp = STATE_FILE.with_suffix(".tmp")
         tmp.write_text(data, encoding="utf-8")
         tmp.replace(STATE_FILE)

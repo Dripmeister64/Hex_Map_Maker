@@ -813,13 +813,16 @@ $('btnMatchRows').onclick = () => {
 $('btnCreate').onclick = () => {
   if (savedMap && !confirm(`Creating a new map replaces your autosaved map "${savedMap.name}".\n\nTip: use "Save to file" first if you want to keep it.\n\nContinue?`)) return;
   startEditor({
-    version: 1, name: $('mName').value.trim() || 'New Battlefield',
+    version: MAP_VERSION, name: $('mName').value.trim() || 'New Battlefield',
     cols: clampInt($('mCols').value, 4, 100, 20), rows: clampInt($('mRows').value, 4, 100, 15),
     bg: pendingBg ? pendingBg.url : null, bgOpacity: 1, showGrid: true, gridOpacity: 0.45,
     cells: {}, zones: {}, effects: {}, edges: {}, objects: [], lines: [], floors: {}, nextId: 1,
   });
 };
-$('btnContinue').onclick = () => { if (savedMap) startEditor(normalizeMap(savedMap)); };
+$('btnContinue').onclick = () => {
+  if (!savedMap) return;
+  try { startEditor(normalizeMap(savedMap)); } catch (err) { alert('Could not open map: ' + err.message); }
+};
 $('btnLoadFile').onclick = () => $('fileMap').click();
 $('fileMap').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -932,7 +935,8 @@ history.replaceState(null, '', location.pathname);
 store.init().then(async () => {
   const m = fromBattle && await store.get('autosave').catch(() => null);
   if (!m) { showMenu(); return; }
-  startEditor(normalizeMap(m)); $('btnBackToBattle').hidden = false;
+  try { startEditor(normalizeMap(m)); } catch (err) { alert('Could not open map: ' + err.message); showMenu(); return; }
+  $('btnBackToBattle').hidden = false;
 });
 </script>
 </body>

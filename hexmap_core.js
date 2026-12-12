@@ -1,7 +1,9 @@
 "use strict";
 /* Shared by Map_maker.html and Battlemap.html: hex geometry, template art,
    map rendering, storage and map-file loading.
-   Pages that load this must declare the globals `S` (the current map) and `bgImg`. */
+   Pages that load this must declare the globals `S` (the current map) and `bgImg`.
+   The map rules (bounds, floors, climbs, roofs) take the map as their last argument, which defaults to `S`, so
+   they also run without a page: tests/ loads this file in Node and hands them a map directly. */
 /* =========================================================================
    CONSTANTS & GEOMETRY  (pointy-top hexes, "odd-r" offset layout)
    ========================================================================= */
@@ -35,7 +37,7 @@ const axToPx = (q, r) => ({ x: HEX*SQRT3*(q + r/2) + HEX*SQRT3/2, y: HEX*1.5*r +
 const offToAx = (c, r) => ({ q: c - (r - (r & 1)) / 2, r });
 const axToOff = (q, r) => ({ c: q + (r - (r & 1)) / 2, r });
 const keyOf = (q, r) => { const o = axToOff(q, r); return o.c + ',' + o.r; };
-function inB(q, r) { const o = axToOff(q, r); return o.r >= 0 && o.r < S.rows && o.c >= 0 && o.c < S.cols; }
+function inB(q, r, m = S) { const o = axToOff(q, r); return o.r >= 0 && o.r < m.rows && o.c >= 0 && o.c < m.cols; }
 
 function axRound(fq, fr) {
   const fs = -fq - fr;
@@ -613,11 +615,11 @@ const TEMPLATES = {
 
 // Buildings (templates with roof:true) can be climbed onto and walked across.
 // The borders around a building's footprint, as climb keys; borders on the map's edge are left out
-function outlineEdges(cells) {
+function outlineEdges(cells, m = S) {
   const own = new Set(cells.map(c => c.q + ',' + c.r)), out = [];
   for (const c of cells) for (const [dq, dr] of DIRS) {
     const n = { q: c.q + dq, r: c.r + dr };
-    if (!own.has(n.q + ',' + n.r) && inB(n.q, n.r)) out.push(edgeKey(c, n));
+    if (!own.has(n.q + ',' + n.r) && inB(n.q, n.r, m)) out.push(edgeKey(c, n));
   }
   return out;
 }
@@ -630,18 +632,18 @@ const LINE_KINDS = {
 // The borders a line runs through: those where the line crosses the step between the two hex centres an odd
 // number of times (so a sharp bend that crosses it twice doesn't count, and a closed shape gives a closed ring).
 // Consecutive borders share a corner, so the climbs form an unbroken chain, also where two lines meet.
-function lineEdges(pts, closed) {
+function lineEdges(pts, closed, m = S) {
   const odd = new Set(), n = pts.length, segs = closed && n > 2 ? n : n - 1;
   const cross = (a, b, p) => (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
   for (let i = 0; i < segs; i++) {
     const P = pts[i], Q = pts[(i + 1) % n];
     if (Math.hypot(Q.x - P.x, Q.y - P.y) < 1e-6) continue;
-    const pad = HEX * 3, r0 = Math.max(0, Math.floor((Math.min(P.y, Q.y) - pad) / (HEX*1.5))), r1 = Math.min(S.rows - 1, Math.ceil((Math.max(P.y, Q.y) + pad) / (HEX*1.5)));
-    const c0 = Math.max(0, Math.floor((Math.min(P.x, Q.x) - pad) / (HEX*SQRT3))), c1 = Math.min(S.cols - 1, Math.ceil((Math.max(P.x, Q.x) + pad) / (HEX*SQRT3)));
+    const pad = HEX * 3, r0 = Math.max(0, Math.floor((Math.min(P.y, Q.y) - pad) / (HEX*1.5))), r1 = Math.min(m.rows - 1, Math.ceil((Math.max(P.y, Q.y) + pad) / (HEX*1.5)));
+    const c0 = Math.max(0, Math.floor((Math.min(P.x, Q.x) - pad) / (HEX*SQRT3))), c1 = Math.min(m.cols - 1, Math.ceil((Math.max(P.x, Q.x) + pad) / (HEX*SQRT3)));
     for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) {
       const a = offToAx(col, row), A = axToPx(a.q, a.r), sa = cross(P, Q, A) >= 0;
       for (const [dq, dr] of DIRS.slice(0, 3)) {     // each border once
-        const b = { q: a.q + dq, r: a.r + dr }; if (!inB(b.q, b.r)) continue;
+        const b = { q: a.q + dq, r: a.r + dr }; if (!inB(b.q, b.r, m)) continue;
         const B = axToPx(b.q, b.r); if ((cross(P, Q, B) >= 0) === sa) continue;
         const dp = cross(A, B, P), dqq = cross(A, B, Q); if (dp === dqq) continue;
         // where the line crosses the step between the two centres; a crossing exactly on a point counts once
@@ -653,23 +655,23 @@ function lineEdges(pts, closed) {
   return [...odd];
 }
 // The climbs that belong to a building or a line (climbs drawn by hand belong to neither)
-function ownedClimbs() { return new Set(S.objects.concat(S.lines).flatMap(x => x.climbs || [])); }
+function ownedClimbs(m = S) { return new Set(m.objects.concat(m.lines).flatMap(x => x.climbs || [])); }
 // Floors. Every hex is on the main floor (0) unless S.floors (map key -> sorted list of floors) says otherwise: a raised
 // shape is only on its own floor, and a bridge is on both, so one token can walk under another. Cover, zones, effects and
 // climbs belong to the hex, on every floor. Which floor a screen is looking at is that screen's own choice.
 const MAX_FLOOR = 9;
 let focusFloor = 0, floorBarExtra = 0;     // floorBarExtra: empty floors above the top one to offer in the floor bar
-const levelsOf = c => S.floors[keyOf(c.q, c.r)] || [0];
-const onFloor = (c, f) => levelsOf(c).includes(f);
-const nearestFloor = (c, f) => levelsOf(c).reduce((b, l) => Math.abs(l - f) < Math.abs(b - f) ? l : b);
+const levelsOf = (c, m = S) => m.floors[keyOf(c.q, c.r)] || [0];
+const onFloor = (c, f, m = S) => levelsOf(c, m).includes(f);
+const nearestFloor = (c, f, m = S) => levelsOf(c, m).reduce((b, l) => Math.abs(l - f) < Math.abs(b - f) ? l : b);
 const floorName = f => f ? 'Floor ' + f : 'Main floor';
 const floorCol = f => f ? FLOOR_COLS[(f - 1) % FLOOR_COLS.length] : '170,180,192';
 const FLOOR_COLS = ['90,190,255', '190,130,255', '255,170,90', '120,220,150', '255,120,160'];
 // Stepping from hex a (on floor f) to its neighbour b: you stay on your floor if b has it, so walking under a bridge
 // doesn't take you onto it. Otherwise you go to b's nearest floor: one floor over an open border is a ramp; anything
 // else is climbed. Crossing a climb mark level along a bridge's deck doesn't count: the mark is for the ground below.
-function floorStep(a, f, b) {
-  const level = nearestFloor(b, f), marked = S.edges[edgeKey(a, b)] === 'climb', spans = levelsOf(a).length > 1 || levelsOf(b).length > 1;
+function floorStep(a, f, b, m = S) {
+  const level = nearestFloor(b, f, m), marked = m.edges[edgeKey(a, b)] === 'climb', spans = levelsOf(a, m).length > 1 || levelsOf(b, m).length > 1;
   if (level === f) return { level, climb: marked && !(f > 0 && spans) };
   return { level, climb: marked || spans || Math.abs(level - f) >= 2 };
 }
@@ -695,13 +697,13 @@ function stepFocus(by) {
   if (n > 0) setFocus(Math.max(0, Math.min(n, focusFloor + by)));
 }
 // Every hex border between two hexes on the map, as a graph of hex corners
-function borderGraph() {
+function borderGraph(m = S) {
   const g = new Map(), id = p => Math.round(p[0]) + ',' + Math.round(p[1]);
-  const add = (from, to, key) => { let l = g.get(from); if (!l) g.set(from, l = []); l.push({ to, key, climb: S.edges[key] === 'climb' }); };
-  for (let row = 0; row < S.rows; row++) for (let col = 0; col < S.cols; col++) {
+  const add = (from, to, key) => { let l = g.get(from); if (!l) g.set(from, l = []); l.push({ to, key, climb: m.edges[key] === 'climb' }); };
+  for (let row = 0; row < m.rows; row++) for (let col = 0; col < m.cols; col++) {
     const a = offToAx(col, row), p = axToPx(a.q, a.r);
     for (let i = 0; i < 3; i++) {
-      const b = { q: a.q + DIRS[i][0], r: a.r + DIRS[i][1] }; if (!inB(b.q, b.r)) continue;
+      const b = { q: a.q + DIRS[i][0], r: a.r + DIRS[i][1] }; if (!inB(b.q, b.r, m)) continue;
       const A = id(hexCorner(p.x, p.y, HEX, i)), B = id(hexCorner(p.x, p.y, HEX, i + 1)), key = edgeKey(a, b);
       add(A, B, key); add(B, A, key);
     }
@@ -711,9 +713,9 @@ function borderGraph() {
 // The open borders that count as closed when looking for a zone: from each loose end of a chain of climbs, the
 // shortest way over at most `max` open borders to another loose end, another chain or the map's edge. A gap has to
 // be shorter than the chain it closes, so a short stray climb doesn't fence off the hex next to it.
-function rampGaps(max) {
+function rampGaps(max, m = S) {
   const gaps = new Set(); if (!max) return gaps;
-  const g = borderGraph(), chain = new Map(), lengths = [];
+  const g = borderGraph(m), chain = new Map(), lengths = [];
   for (const start of g.keys()) {
     if (chain.has(start) || !g.get(start).some(e => e.climb)) continue;
     const id = lengths.length, todo = [start]; let ends = 0;
@@ -746,26 +748,26 @@ function rampGaps(max) {
 }
 // The zone around a hex on one floor, bounded by climbs, hexes not on that floor, gaps up to `maxGap` borders and the map's edge.
 // `open` lists the gaps on its outline (the ramps); `leaks` means it spilled out over most of the map.
-function floorZone(start, level, maxGap) {
-  const gaps = rampGaps(maxGap), seen = new Map([[keyOf(start.q, start.r), start]]), todo = [start];
+function floorZone(start, level, maxGap, m = S) {
+  const gaps = rampGaps(maxGap, m), seen = new Map([[keyOf(start.q, start.r), start]]), todo = [start];
   while (todo.length) {
     const c = todo.pop();
     for (const [dq, dr] of DIRS) {
       const n = { q: c.q + dq, r: c.r + dr }, k = keyOf(n.q, n.r), e = edgeKey(c, n);
-      if (seen.has(k) || !inB(n.q, n.r) || S.edges[e] === 'climb' || gaps.has(e) || !onFloor(n, level)) continue;
+      if (seen.has(k) || !inB(n.q, n.r, m) || m.edges[e] === 'climb' || gaps.has(e) || !onFloor(n, level, m)) continue;
       seen.set(k, n); todo.push(n);
     }
   }
   return {
     cells: [...seen.values()].map(c => { const p = axToPx(c.q, c.r); return { q: c.q, r: c.r, x: p.x, y: p.y }; }),
     open: [...gaps].filter(e => e.split('|').filter(k => seen.has(k)).length === 1),
-    leaks: seen.size * 2 > S.cols * S.rows,
+    leaks: seen.size * 2 > m.cols * m.rows,
   };
 }
 // Map keys of every hex that is part of a building's roof
-function roofHexes() {
+function roofHexes(m = S) {
   const out = new Set();
-  for (const o of S.objects) if (TEMPLATES[o.type] && TEMPLATES[o.type].roof)
+  for (const o of m.objects) if (TEMPLATES[o.type] && TEMPLATES[o.type].roof)
     footprint(o.type, o.q, o.r, o.rot).forEach(c => out.add(keyOf(c.q, c.r)));
   return out;
 }
@@ -1069,10 +1071,36 @@ function readImageFile(file) {
     fr.readAsDataURL(file);
   });
 }
+/* Save versions. Every saved map and battle carries the version of its format. When the format changes,
+   raise the number and add a step below that turns the old shape into the new one: every file, autosave and
+   server copy is read through upgradeMap / upgradeBattle, so old saves keep opening. A save from a newer
+   version of the app is refused with a clear message instead of being half-read and then saved over. */
+const MAP_VERSION = 1, BATTLE_VERSION = 2;
+// steps[n] upgrades version n+1 to n+2
+const MAP_STEPS = [];
+const BATTLE_STEPS = [
+  // 1 → 2: battle files carry the briefing (mission, layers, revealed enemies). Older ones have none,
+  // so the server starts them with a fresh briefing as before
+  d => ({ ...d, briefing: null }),
+];
+function upgradeSave(d, current, steps, what) {
+  let v = Number.isInteger(d.version) && d.version >= 1 ? d.version : 1;   // saves from before versions are version 1
+  if (v > current) throw new Error(`This ${what} was saved by a newer version of Hex Map Maker (${what} version ${v}; this copy reads up to ${current}). Update the app to open it.`);
+  for (; v < current; v++) d = steps[v - 1](d);
+  return { ...d, version: current };
+}
+const upgradeMap = d => upgradeSave(d, MAP_VERSION, MAP_STEPS, 'map');
+// a battle: { format: 'lancer-battle', version, map, tokens, nextId, log, briefing }. Its map is upgraded too.
+function upgradeBattle(d) {
+  if (!d || typeof d !== 'object' || !d.map) throw new Error('Not a valid battle file');
+  const b = upgradeSave(d, BATTLE_VERSION, BATTLE_STEPS, 'battle');
+  return { ...b, format: 'lancer-battle', map: normalizeMap(b.map) };
+}
 function normalizeMap(d) {
   if (!d || typeof d !== 'object' || !(d.cols >= 1) || !(d.rows >= 1)) throw new Error('Not a valid map file');
+  d = upgradeMap(d);
   return {
-    version: 1, name: String(d.name || 'Untitled map'),
+    version: MAP_VERSION, name: String(d.name || 'Untitled map'),
     cols: Math.min(100, Math.round(d.cols)), rows: Math.min(100, Math.round(d.rows)),
     bg: typeof d.bg === 'string' ? d.bg : null,
     bgOpacity: typeof d.bgOpacity === 'number' ? d.bgOpacity : 1,
