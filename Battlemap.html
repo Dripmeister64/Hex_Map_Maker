@@ -1074,6 +1074,25 @@ const TRAIL_MS = 5000;   // how long a move's trail takes to fade away
 const TURN_GOLD = '#ffc94d', TURN_RED = '#ff4b3e';
 // `left` is what the token had left before this move, so its extra stays red after the move is counted
 function addTrail(id, m, left) { if (m) ui.trails = ui.trails.filter(tr => tr.id !== id).concat({ id, m, left, at: performance.now() }); }
+// The map itself (background, cover, buildings, floors, zones) rarely changes, but the screen redraws every frame
+// while move trails and shared marks fade, and on every mouse move. So the map is drawn once into a hidden canvas
+// and copied onto the screen; it is only drawn again when the map, the view or a display setting changes.
+const mapCache = { cv: document.createElement('canvas'), key: [] };
+function drawMapCached(dpr, lw) {
+  const key = [S, bgImg, S.showGrid, S.gridOpacity, S.bgOpacity, focusFloor, inBriefing() && JSON.stringify(net.brief.layers),
+               view.scale, view.ox, view.oy, dpr, cv.width, cv.height];
+  const c = mapCache.cv;
+  if (key.length !== mapCache.key.length || key.some((v, i) => v !== mapCache.key[i])) {
+    mapCache.key = key;
+    if (c.width !== cv.width || c.height !== cv.height) { c.width = cv.width; c.height = cv.height; }
+    const mc = c.getContext('2d');
+    mc.setTransform(1, 0, 0, 1, 0, 0); mc.clearRect(0, 0, c.width, c.height);
+    mc.setTransform(dpr*view.scale, 0, 0, dpr*view.scale, dpr*view.ox, dpr*view.oy);
+    if (inBriefing()) drawBriefingMap(mc, lw); else drawMapLayers(mc, lw);
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(c, 0, 0);
+}
+if (document.fonts) document.fonts.ready.then(() => { mapCache.key = []; requestRender(); });   // labels drawn before the font arrived
 function render() {
   renderQueued = false;
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
@@ -1081,8 +1100,8 @@ function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
   if (!S) return;
   const lw = 1.2 / view.scale, labels = [];
+  drawMapCached(dpr, lw);
   ctx.setTransform(dpr*view.scale, 0, 0, dpr*view.scale, dpr*view.ox, dpr*view.oy);
-  if (inBriefing()) drawBriefingMap(ctx, lw); else drawMapLayers(ctx, lw);
 
   if (ui.hover && ui.tool !== 'move' && !ui.panning) {
     const p = axToPx(ui.hover.q, ui.hover.r); ctx.beginPath(); hexSub(ctx, p.x, p.y, HEX);
