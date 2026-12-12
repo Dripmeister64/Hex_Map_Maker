@@ -6,6 +6,8 @@ A simple hex battlemap builder for the Lancer TTRPG, plus a battlemap for playin
 
 Run `python Battlemap.py` to play, or `python Map_maker.py` to build maps. Each one starts a small local web server and opens the page in your browser. Keep the terminal window open while you use it.
 
+On Windows, double-click **Make desktop shortcuts.bat** once. It puts two icons on your desktop, **Lancer Battlemap** and **Lancer Map Maker**. Each opens a server window and then the page in your browser. If the server is already running, the icon just opens the page. The server window shows the link players on the same Wi-Fi use. Close that window to stop the server. If you move the folder, run **Make desktop shortcuts.bat** again. `Launch.bat` does the same as the Battlemap icon.
+
 Running through the server lets both pages share saved data, which the battlemap's **Edit map** button needs. It's also what lets several screens play on the same battle (see [Playing together](#playing-together)). You can still open the `.html` files directly. Map and battle files work either way, but Edit map won't work reliably and only that one screen can play.
 
 The battlemap's code and look are in the `battlemap` folder. Keep it next to `Battlemap.html` if you copy or move the files.

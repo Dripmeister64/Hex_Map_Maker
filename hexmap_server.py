@@ -815,7 +815,9 @@ def launch(page):
         server = http.server.ThreadingHTTPServer((HOST, PORT), functools.partial(Handler, directory=str(ROOT)))
     except OSError:
         # already running (e.g. the other launcher started it): just open the page
+        print(f"Hex Map Maker is already running in another window, so this only opens {page}.")
         webbrowser.open(url)
+        time.sleep(3)  # long enough to read before a double-clicked window closes
         return
     load_state()
     print(f"Hex Map Maker is running at http://127.0.0.1:{PORT}/")
