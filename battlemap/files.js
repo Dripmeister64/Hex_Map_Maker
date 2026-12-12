@@ -21,10 +21,10 @@ async function openFile(f) {
   try {
     const d = JSON.parse(await f.text());
     const isBattle = d && d.format === 'lancer-battle';
-    const map = normalizeMap(isBattle ? d.map : d);
+    const b = isBattle ? upgradeBattle(d) : { map: normalizeMap(d), tokens: [], nextId: 1, log: [], briefing: null };
     if (savedBattle && savedBattle.tokens && savedBattle.tokens.length &&
         !confirm(`This replaces your current battle on "${savedBattle.map.name}" (${savedBattle.tokens.length} tokens). Continue?`)) return;
-    setBattle(map, isBattle ? d.tokens : [], isBattle ? d.nextId : 1, isBattle ? d.log : []);
+    setBattle(b.map, b.tokens, b.nextId, b.log, b.briefing);
   } catch (err) { alert('Could not open that file: ' + err.message); }
 }
 function showMenu() {
@@ -43,13 +43,14 @@ function showMenu() {
 $('btnContinue').onclick = () => {
   if (!savedBattle) return;
   if (savedBattle.running) { showBattleView(); setTool(ui.tool); commitView(); requestAnimationFrame(fitView); return; }
-  setBattle(normalizeMap(savedBattle.map), savedBattle.tokens, savedBattle.nextId, savedBattle.log);
+  try { const b = upgradeBattle(savedBattle); setBattle(b.map, b.tokens, b.nextId, b.log); }
+  catch (err) { alert('Could not open the saved battle: ' + err.message); }
 };
 $('btnUseMaker').onclick = () => {
   if (!makerMap) return;
   if (savedBattle && savedBattle.tokens && savedBattle.tokens.length &&
       !confirm(`Start a new battle? Your current battle on "${savedBattle.map.name}" (${savedBattle.tokens.length} tokens) will be replaced.\n\nTip: "Save battle to file" keeps a copy.`)) return;
-  setBattle(normalizeMap(makerMap), [], 1);
+  try { setBattle(normalizeMap(makerMap), [], 1); } catch (err) { alert('Could not open the map: ' + err.message); }
 };
 $('btnLoadFile').onclick = () => $('fileMap').click();
 $('fileMap').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
@@ -81,9 +82,9 @@ async function returnFromEditor() {
     showMap(map); net.mapVersion = r.state.mapVersion; showBattleView(); setTool(ui.tool);
     await handleState(r.state);
   } else {
-    const [b, m] = await Promise.all([store.get('battle'), store.get('autosave')]);
-    if (!b || !m) { showMenu(); return; }
-    const map = normalizeMap(m), tokens = normalizeTokens(b.tokens);
+    const [saved, m] = await Promise.all([store.get('battle'), store.get('autosave')]);
+    if (!saved || !m) { showMenu(); return; }
+    const b = upgradeBattle(saved), map = normalizeMap(m), tokens = normalizeTokens(b.tokens);
     if (sessionStorage.getItem('gmReturn')) { sessionStorage.removeItem('gmReturn'); setMode(true); }
     setBattle(map, tokens, b.nextId, b.log);
   }

@@ -44,7 +44,9 @@ function scheduleSave(now) {
   if (net.online) { if (now) pushChanges(); else saveTimer = setTimeout(pushChanges, 400); return; }
   dirty = true; setSaveStatus('Unsaved changes…'); saveTimer = setTimeout(saveNow, 600);
 }
-const battleData = () => ({ format: 'lancer-battle', version: 1, map: S, tokens: B.tokens, nextId: B.nextId, log: B.log });
+// the briefing travels with the battle (mission text, layers, revealed enemies), but not who has launched
+const briefingData = () => net.online && net.brief ? { phase: net.brief.phase, mission: net.brief.mission, layers: net.brief.layers, reveal: net.brief.reveal || [] } : null;
+const battleData = () => ({ format: 'lancer-battle', version: BATTLE_VERSION, map: S, tokens: B.tokens, nextId: B.nextId, log: B.log, briefing: briefingData() });
 async function saveNow() {
   clearTimeout(saveTimer); if (!S) return;
   if (net.online) return pushChanges();
@@ -80,17 +82,17 @@ function showMap(map) {
 }
 function showBattleView() { menuShown = false; ui.atMenu = false; $('menu').style.display = 'none'; $('battle').style.display = 'grid'; }
 // Start a battle. With the server this replaces the battle for every screen, so only the GM can.
-function setBattle(map, tokens, nextId, log) {
+function setBattle(map, tokens, nextId, log, briefing) {
   undoStack = []; redoStack = []; updateUndoBtns();
   ui.sel = null; ui.ruler = null; ui.area = null; ui.drag = null; ui.trails = [];
-  if (net.online) { startBattle(map, tokens, nextId, log); return; }
+  if (net.online) { startBattle(map, tokens, nextId, log, briefing); return; }
   S = null; showMap(map); B = { tokens: normalizeTokens(tokens), nextId: 1, log: normalizeLog(log) };
   B.nextId = Math.max(nextId || 1, ...B.tokens.map(t => t.id + 1));
   showBattleView(); setTool(ui.tool); commit();
   saveNow();
 }
-async function startBattle(map, tokens, nextId, log) {
-  const r = await api('battle', { map, tokens: normalizeTokens(tokens), nextId, log: normalizeLog(log) }).catch(() => null);
+async function startBattle(map, tokens, nextId, log, briefing) {
+  const r = await api('battle', { map, tokens: normalizeTokens(tokens), nextId, log: normalizeLog(log), briefing: briefing || null }).catch(() => null);
   if (!r || !r.ok) { alert("Couldn't start the battle: " + ((r && r.error) || "the server didn't answer")); return; }
   S = null; showMap(map); net.mapVersion = r.state.mapVersion; showBattleView(); setTool(ui.tool);
   await handleState(r.state);
