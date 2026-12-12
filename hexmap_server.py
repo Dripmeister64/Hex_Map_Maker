@@ -40,6 +40,7 @@ import threading
 import time
 import urllib.parse
 import webbrowser
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 HOST, PORT = "0.0.0.0", 8765          # 0.0.0.0: other devices on the local network can connect
@@ -50,6 +51,8 @@ SERVED = {".html", ".js", ".css", ".png", ".jpg", ".jpeg", ".svg", ".webp", ".ic
 # token art lives in a local folder that git ignores; the battlemap lists it through /api/tokens
 TOKEN_DIRS = ("Tokens", "tokens")
 ART_TYPES = {".png", ".jpg", ".jpeg", ".webp"}
+# Lancer NPC data (.lcp files, as COMP/CON uses them) also stays local and git-ignored; only the GM's screen gets it
+NPC_DIRS = ("NPCs", "npcs")
 MAX_BODY = 60 * 1024 * 1024           # maps carry their background image, so allow big uploads
 # Uploaded pictures (token images, map backgrounds) are kept here as files named after their content, and the
 # battle only holds "Images/<name>". Git ignores the folder.
@@ -111,6 +114,115 @@ def store_map_images(m):
         m["bg"] = store_image(m["bg"])
     return m
 
+# =============================================================================
+#   NPC CLASSES FROM .lcp FILES
+# =============================================================================
+# An .lcp is a zip of JSON files. Older ones keep every class in npc_classes.json, newer ones have a file
+# per class (npcc_ace.json, with its features after it), so any JSON object with an npcc_ id and stats counts.
+# A stat is either one number for every tier or a list with one per tier; Size is a list of choices.
+NPC_STATS = ("hp", "armor", "evade", "edef", "heatcap", "speed", "sensor", "save",
+             "hull", "agility", "systems", "engineering", "activations")
+npc_cache = {}                         # file path -> (modified time, size, parsed result)
+
+
+def npc_folder():
+    return next((ROOT / n for n in NPC_DIRS if (ROOT / n).is_dir()), None)
+
+
+def version_key(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v or "")))
+
+
+def tier_value(v, tier):
+    """One tier's value of a stat: the number itself, or the tier's entry in a list"""
+    if isinstance(v, list):
+        v = v[min(tier, len(v) - 1)] if v else None
+    return v
+
+
+def npc_class(raw, source):
+    stats = raw.get("stats")
+    name = raw.get("name")
+    if not (isinstance(stats, dict) and isinstance(name, str) and name.strip()):
+        return None
+    name = name.strip()[:40]
+    if name.isupper():
+        name = name.title()           # older files shout: ACE
+    tiers = []
+    for tier in range(3):
+        row = {}
+        for k in NPC_STATS:
+            v = tier_value(stats.get(k), tier)
+            if is_num(v):
+                row[k] = max(-99, min(999, int(round(v))))
+        size = tier_value(stats.get("size"), tier)
+        sizes = [x for x in (size if isinstance(size, list) else [size]) if is_num(x) and x in SIZES]
+        row["size"] = sorted({0.5 if x == 0.5 else int(x) for x in sizes}) or [1]
+        tiers.append(row)
+    info = raw.get("info") if isinstance(raw.get("info"), dict) else {}
+    about = info.get("terse") or re.split(r"(?<=\.)\s", text(info.get("tactics"), 1000))[0]   # older files: tactics' first sentence
+    return {"id": str(raw.get("id"))[:60], "name": name, "role": text(raw.get("role"), 20).lower(),
+            "about": text(about, 300), "source": source, "tiers": tiers}
+
+
+def read_lcp(path):
+    """The NPC classes in one .lcp file, and its name and version from the manifest"""
+    with zipfile.ZipFile(path) as z:
+        members = [i for i in z.infolist() if i.filename.lower().endswith(".json") and i.file_size < 20 * 1024 * 1024]
+        manifest = {}
+        for i in members:
+            if i.filename.rsplit("/", 1)[-1].lower() == "lcp_manifest.json":
+                try:
+                    manifest = json.loads(z.read(i).decode("utf-8-sig"))
+                except ValueError:
+                    pass
+        manifest = manifest if isinstance(manifest, dict) else {}
+        source = text(manifest.get("name"), 60) or path.stem
+        version = text(manifest.get("version"), 20)
+        label = f"{source} {version}".strip()
+        classes = []
+        for i in members:
+            base = i.filename.rsplit("/", 1)[-1].lower()
+            if not (base == "npc_classes.json" or base.startswith("npcc_")):
+                continue
+            try:
+                data = json.loads(z.read(i).decode("utf-8-sig"))
+            except ValueError:
+                continue
+            for raw in data if isinstance(data, list) else [data]:
+                if isinstance(raw, dict) and str(raw.get("id", "")).startswith("npcc_"):
+                    c = npc_class(raw, label)
+                    if c:
+                        classes.append(c)
+    return {"source": label, "version": version_key(manifest.get("version")), "classes": classes}
+
+
+def npc_classes():
+    """Every NPC class in the NPC folder. A class in several files (say an old and a new core book file)
+    is listed once, from the newest version"""
+    folder = npc_folder()
+    if not folder:
+        return {"folder": None, "files": [], "classes": []}
+    files, best = [], {}
+    for path in sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".lcp"):
+        st = path.stat()
+        hit = npc_cache.get(path)
+        if not hit or hit[0] != st.st_mtime or hit[1] != st.st_size:
+            try:
+                hit = (st.st_mtime, st.st_size, read_lcp(path))
+            except (OSError, zipfile.BadZipFile, ValueError, RuntimeError) as e:
+                hit = (st.st_mtime, st.st_size, {"error": "Couldn't read it as an .lcp file"})
+                print(f"{path.name}: {e}")
+            npc_cache[path] = hit
+        got = hit[2]
+        files.append({"name": path.name, "error": got.get("error"), "classes": len(got.get("classes", []))})
+        for c in got.get("classes", []):
+            key = c["id"] or c["name"].lower()
+            if key not in best or got["version"] > best[key][0]:
+                best[key] = (got["version"], c)
+    classes = sorted((c for _, c in best.values()), key=lambda c: c["name"].lower())
+    return {"folder": folder.name, "files": files, "classes": classes}
+
 
 def gm_passcode():
     if not PASSCODE_FILE.exists():
@@ -153,11 +265,12 @@ def links():
 SIDES = {"pc", "ally", "hostile", "neutral"}
 PLAYER_SIDES = {"pc", "ally"}
 SIZES = (0.5, 1, 2, 3, 4)
-FIELDS = ("name", "side", "size", "q", "r", "rot", "floor", "img", "hidden", "art", "speed", "limit", "turn", "moved", "threat")
+FIELDS = ("name", "side", "size", "q", "r", "rot", "floor", "img", "hidden", "art", "speed", "limit", "turn", "moved", "threat", "npc")
+GM_FIELDS = {"npc"}                    # the NPC stat block: only the GM's screen gets it, and only the GM sets it
 PLAYER_FIELDS = {"name", "size", "q", "r", "rot", "floor", "img", "art", "speed", "limit", "turn", "moved", "threat"}   # what a player may change on a token they run
 ART_RE = re.compile(r"^[Tt]okens/[^/]+$")
 
-TOKEN_DEFAULTS = {"floor": 0, "speed": None, "limit": False, "turn": False, "moved": 0, "threat": 1}
+TOKEN_DEFAULTS = {"floor": 0, "speed": None, "limit": False, "turn": False, "moved": 0, "threat": 1, "npc": None}
 
 # The briefing before combat. Layers decide what the players' simplified map shows; a layer that's off is never sent to them.
 # Enemy information starts hidden: the GM chooses what to show.
@@ -274,7 +387,19 @@ def clean_token(raw, base=None):
         t["hidden"] = raw["hidden"]
     if "art" in raw and (raw["art"] is None or (isinstance(raw["art"], str) and ART_RE.match(raw["art"]))):
         t["art"] = raw["art"]
+    if "npc" in raw:
+        t["npc"] = clean_npc(raw["npc"])
     return t
+
+
+def clean_npc(raw):
+    """The NPC class and tier a token was made from, with that tier's stats"""
+    if not isinstance(raw, dict) or not isinstance(raw.get("cls"), str) or not raw["cls"].strip():
+        return None
+    stats = raw.get("stats") if isinstance(raw.get("stats"), dict) else {}
+    return {"cls": raw["cls"].strip()[:40], "role": text(raw.get("role"), 20),
+            "tier": max(1, min(3, int(round(raw["tier"])))) if is_num(raw.get("tier")) else 1,
+            "stats": {k: max(-99, min(999, int(round(stats[k])))) for k in NPC_STATS if is_num(stats.get(k))}}
 
 
 def text(v, n):
@@ -420,7 +545,7 @@ def view_for(role, pid):
             out["briefing"]["roster"] = [{"name": state["players"][p], "ready": p in br["ready"], "online": online.get(p, 0) > 0}
                                          for p in sorted(state["players"], key=lambda p: state["players"][p].lower())
                                          if online.get(p, 0) > 0 or p in br["ready"]]
-        out["tokens"] = [dict({k: t[k] for k in ("id",) + FIELDS},
+        out["tokens"] = [dict({k: t[k] for k in ("id",) + FIELDS if gm or k not in GM_FIELDS},
                               owner=state["players"].get(t["owner"]) if t.get("owner") else None,
                               mine=bool(pid) and t.get("owner") == pid, **({"ownerId": t.get("owner")} if gm else {}))
                          for t in b["tokens"] if sees_token(role, t, br)]
@@ -435,7 +560,10 @@ def apply_changes(role, pid, body):
         return {"rejected": 1, "idMap": {}}
     tokens = {t["id"]: t for t in b["tokens"]}
     rejected, done, id_map = 0, False, {}
+    def own_fields(raw):   # only the GM sets GM-only fields; other screens never even have them
+        return raw if role == "gm" or not isinstance(raw, dict) else {k: v for k, v in raw.items() if k not in GM_FIELDS}
     for raw in body.get("update") or []:
+        raw = own_fields(raw)
         tid = raw.get("id") if isinstance(raw, dict) else None
         t = tokens.get(tid) if isinstance(tid, int) else None
         if not t or (t["hidden"] and role != "gm"):
@@ -461,6 +589,7 @@ def apply_changes(role, pid, body):
         tokens.pop(tid)
         done = True
     for raw in body.get("add") or []:
+        raw = own_fields(raw)
         new = clean_token(raw)
         if role == "guest" or (role != "gm" and new["side"] != "ally"):
             rejected += 1
@@ -573,6 +702,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if url.path == "/api/tokens":
             folder, files = token_art()
             self.send_json(200, {"folder": folder, "files": files})
+        elif url.path == "/api/npcs":
+            # purchased stat blocks: only for the GM
+            if self.identity()[0] != "gm":
+                self.send_json(403, {"ok": False, "error": "Only the GM can do that"})
+            else:
+                self.send_json(200, dict(npc_classes(), ok=True))
         elif url.path == "/api/state":
             with changed:
                 self.send_json(200, view_for(*self.identity()))
