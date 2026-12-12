@@ -132,6 +132,18 @@ body.gm #stage::after{content:"";position:absolute;inset:0;border:3px solid rgba
 #artGrid img{width:100%;aspect-ratio:1;object-fit:contain;object-position:bottom;background:#0f1319;border-radius:4px}
 #artGrid button.active{border-color:var(--accent2);box-shadow:inset 0 0 0 1px var(--accent2)}
 .err{color:#ff6b6b;font-size:12px;min-height:18px;margin-top:6px}
+.npcdlg{width:640px;max-width:94vw;max-height:88vh;display:flex;flex-direction:column}
+#npcList{display:grid;gap:4px;overflow:auto;margin-top:10px;min-height:120px}
+#npcList button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;text-align:left;padding:7px 10px}
+#npcList b{font-size:13.5px}
+#npcList .role{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;justify-self:end;align-self:center}
+#npcList .st{grid-column:1/-1;font-family:Consolas,monospace;font-size:12px;color:var(--accent2)}
+#npcList .about{grid-column:1/-1;font-size:12px;color:var(--muted);line-height:1.4}
+#npcStats{margin-top:9px;padding:7px 9px;background:#0f1319;border:1px solid var(--line);border-radius:6px;font-size:12px}
+#npcStats .nh{color:var(--muted);margin-bottom:5px}
+#npcStats .grid{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:3px 8px;font-family:Consolas,monospace;font-size:11.5px}
+#npcStats .grid span{white-space:nowrap}
+#npcStats .grid i{font-style:normal;color:var(--muted)}
 #ownRow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 #ownText{flex:1 1 100%;font-size:12.5px}
 #ownRow kbd{margin-left:6px}
@@ -350,6 +362,7 @@ details.fold[open]>summary .foldnote{display:none}
         <span title="How far its weapons threaten: enemies that start moving inside it can provoke Overwatch">Threat</span><input type="number" id="tThreat" min="1" max="99">
       </div>
       <div class="readonly" id="turnNote" hidden></div>
+      <div class="gm-only" id="npcStats" hidden></div>
       <div class="btnrow" id="imgRow">
         <button class="btn small" id="btnArt" title="Pick from the token art folder">Art…</button>
         <button class="btn small" id="btnImg" title="Upload a picture for the round token">Image…</button>
@@ -393,6 +406,8 @@ details.fold[open]>summary .foldnote{display:none}
         <button class="btn small" data-add="hostile"><span class="dot" style="--c:255,90,74"></span>Hostile</button>
         <button class="btn small" data-add="neutral"><span class="dot" style="--c:214,190,92"></span>Neutral</button>
       </div>
+      <button class="btn small wide gm-only" id="btnNpc" style="margin-top:5px" title="A hostile with Size, Speed and stats from a Lancer NPC class">
+        <span class="dot" style="--c:255,90,74"></span>Hostile from NPC class…</button>
       <button class="btn wide player-only" data-add="ally"><span class="dot" style="--c:111,209,138"></span>Deploy ally</button>
       <div class="seg" id="newSizeSeg"><span>Size</span></div>
     </details>
@@ -462,6 +477,19 @@ details.fold[open]>summary .foldnote{display:none}
     <div class="muted" id="artNote"></div>
     <div class="actions"><span class="muted">Picking art also sets the token's Size to match its frame.</span>
       <button type="button" class="btn" id="artClose">Close</button></div>
+  </div>
+</div>
+
+<!-- ====================== NPC CLASSES ====================== -->
+<div id="npcDialog" class="overlay" hidden>
+  <div class="card dialog npcdlg">
+    <h2>Hostile from NPC class</h2>
+    <input id="npcSearch" placeholder="Search, e.g. Assault or artillery" autocomplete="off">
+    <div class="seg" id="npcTierSeg"><span>Tier</span></div>
+    <div id="npcList"></div>
+    <div class="muted" id="npcNote"></div>
+    <div class="actions"><span class="muted">Click a class to place it. Size, Speed and the tier's stats are filled in.</span>
+      <button type="button" class="btn" id="npcClose">Close</button></div>
   </div>
 </div>
 
@@ -1243,6 +1271,7 @@ function normalizeTokens(list) {
     owner: typeof t.owner === 'string' ? t.owner : null, mine: !!t.mine, ownerId: typeof t.ownerId === 'string' ? t.ownerId : null,
     speed: Number.isFinite(t.speed) ? Math.max(0, Math.min(99, Math.round(t.speed))) : null, limit: !!t.limit, turn: !!t.turn, moved: Math.max(0, Math.round(t.moved) || 0),
     threat: Number.isFinite(t.threat) ? Math.max(1, Math.min(99, Math.round(t.threat))) : 1,
+    npc: cleanNpc(t.npc),   // only on the GM's screen: the server keeps it from everyone else
   }));
 }
 const normalizeLog = list => (Array.isArray(list) ? list : []).filter(e => e && typeof e.text === 'string')
@@ -1392,6 +1421,7 @@ function updateSelBox() {
   markSeg($('tSizeSeg'), t.size); markSeg($('tSideSeg'), t.side);
   $('btnImgRemove').disabled = !t.img && !t.art;
   $('tHidden').checked = !!t.hidden;
+  showNpcStats(t);
 }
 function updateRoster() {
   const el = $('roster'), list = shown(); el.innerHTML = '';
@@ -1630,6 +1660,7 @@ window.addEventListener('keydown', e => {
   if (!$('gmDialog').hidden) { padKey(e); return; }
   if (!$('joinDialog').hidden) { if (e.key === 'Escape') closeJoin(); return; }
   if (!$('artDialog').hidden) { if (e.key === 'Escape') $('artDialog').hidden = true; return; }
+  if (!$('npcDialog').hidden) { if (e.key === 'Escape') $('npcDialog').hidden = true; return; }
   if (!S || $('battle').style.display !== 'grid') return;
   if (typing(e)) { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();
@@ -1843,6 +1874,77 @@ async function pickArt(a) {
 }
 $('artSearch').oninput = renderArtGrid;
 $('artClose').onclick = () => { $('artDialog').hidden = true; };
+
+/* =========================================================================
+   NPC CLASSES  (from Lancer .lcp files in a local, git-ignored folder; the server sends them to the GM only)
+   ========================================================================= */
+const NPC_STATS = [['hp','HP'], ['armor','Armor'], ['evade','Evade'], ['edef','E-Def'], ['heatcap','Heat'], ['speed','Speed'],
+  ['sensor','Sensor'], ['save','Save'], ['hull','Hull'], ['agility','Agi'], ['systems','Sys'], ['engineering','Eng'], ['activations','Act']];
+// undefined, not null, when a token has none: then it's left out of what this screen sends back
+function cleanNpc(n) {
+  if (!n || typeof n !== 'object' || typeof n.cls !== 'string' || !n.cls.trim()) return undefined;
+  const st = n.stats && typeof n.stats === 'object' ? n.stats : {}, stats = {};
+  for (const [k] of NPC_STATS) if (Number.isFinite(st[k])) stats[k] = Math.max(-99, Math.min(999, Math.round(st[k])));
+  return { cls: n.cls.trim().slice(0, 40), role: typeof n.role === 'string' ? n.role.slice(0, 20) : '',
+           tier: Math.max(1, Math.min(3, Math.round(n.tier) || 1)), stats };
+}
+const signed = v => v > 0 ? '+' + v : String(v);
+const npcLine = st => `HP ${st.hp ?? '–'} · Armor ${st.armor ?? 0} · Evade ${st.evade ?? '–'} · E-Def ${st.edef ?? '–'} · Speed ${st.speed ?? '–'}`;
+let npcData = null, npcTier = 1;
+async function openNpcDialog() {
+  if (!ui.gm || !B) return;
+  $('npcDialog').hidden = false; $('npcSearch').value = ''; $('npcList').innerHTML = ''; $('npcNote').textContent = 'Loading…';
+  const r = net.online ? await api('npcs').catch(() => null) : null;
+  npcData = r && r.ok ? r : null;
+  const bad = npcData ? npcData.files.filter(f => f.error).map(f => f.name) : [];
+  $('npcNote').textContent = !net.online || !r ? "NPC classes come from Battlemap.py's server; start the battlemap with it to use them."
+    : !npcData ? (r.error || "Couldn't load the NPC classes")
+    : !npcData.folder ? 'Make a folder called NPCs next to Battlemap.html and put your Lancer .lcp files in it (the ones you load into COMP/CON).'
+    : !npcData.classes.length ? `No NPC classes found. Put Lancer .lcp files in the ${npcData.folder} folder.` + (bad.length ? ` Couldn't read: ${bad.join(', ')}.` : '')
+    : `${npcData.classes.length} classes from ${npcData.files.filter(f => f.classes).map(f => f.name).join(', ')}.` + (bad.length ? ` Couldn't read: ${bad.join(', ')}.` : '');
+  renderNpcList();
+  $('npcSearch').focus();
+}
+function renderNpcList() {
+  const q = $('npcSearch').value.trim().toLowerCase(), list = $('npcList');
+  list.innerHTML = '';
+  for (const c of (npcData && npcData.classes) || []) {
+    const hay = `${c.name} ${c.role}`.toLowerCase();
+    if (q && !q.split(/\s+/).every(w => hay.includes(w))) continue;
+    const st = c.tiers[npcTier - 1] || {}, b = document.createElement('button');
+    b.className = 'btn';
+    b.innerHTML = `<b>${esc(c.name)}</b><span class="role">${esc(c.role)}</span>` +
+      `<span class="st">Size ${st.size.map(sizeLabel).join(' or ')} · ${npcLine(st)}</span>` +
+      (c.about ? `<span class="about">${esc(c.about)}</span>` : '');
+    b.title = c.source; b.onclick = () => addNpcToken(c); list.appendChild(b);
+  }
+}
+function addNpcToken(c) {
+  if (!ui.gm || !B) return;
+  const st = c.tiers[npcTier - 1], { size: sizes, ...stats } = st;
+  const size = sizes.includes(1) ? 1 : sizes[0];   // where the class has a choice, Size 1 if it's one of them
+  const n = B.tokens.filter(t => t.npc && t.npc.cls === c.name).length + 1;
+  const t = { id: B.nextId, name: `${c.name} ${n}`.slice(0, 40), side: 'hostile', size, q: 0, r: 0, rot: 0, floor: focusFloor, img: null,
+              hidden: ui.newHidden, speed: Number.isFinite(stats.speed) ? stats.speed : null, limit: false, turn: myTurnOn(), moved: 0, threat: 1,
+              npc: cleanNpc({ cls: c.name, role: c.role, tier: npcTier, stats }) };
+  const h = freeSpotFor(t); if (!h) { toast('No free space for a token that size'); return; }
+  pushUndo(); t.q = h.q; t.r = h.r; t.floor = nearestFloor(h, focusFloor); B.nextId++; B.tokens.push(t); ui.sel = t.id;
+  logEvent(`${t.name} placed${t.hidden ? ' (hidden)' : ''}`, t.hidden); commit();
+  $('npcDialog').hidden = true;
+  if (sizes.length > 1) toast(`${c.name} can be Size ${sizes.map(sizeLabel).join(' or ')}: change it under Selected token`);
+}
+function showNpcStats(t) {
+  const box = $('npcStats'), n = ui.gm && t.npc;
+  box.hidden = !n; if (!n) return;
+  box.innerHTML = `<div class="nh">${esc(n.cls)} · Tier ${n.tier}${n.role ? ' · ' + esc(n.role) : ''}</div><div class="grid">` +
+    NPC_STATS.filter(([k]) => n.stats[k] != null)
+      .map(([k, l]) => `<span><i>${l}</i> ${['hull','agility','systems','engineering'].includes(k) ? signed(n.stats[k]) : n.stats[k]}</span>`).join('') + '</div>';
+}
+makeSeg($('npcTierSeg'), [[1, 'Tier 1'], [2, 'Tier 2'], [3, 'Tier 3']], v => { npcTier = +v; markSeg($('npcTierSeg'), v); renderNpcList(); });
+markSeg($('npcTierSeg'), npcTier);
+$('btnNpc').onclick = openNpcDialog;
+$('npcSearch').oninput = renderNpcList;
+$('npcClose').onclick = () => { $('npcDialog').hidden = true; };
 
 /* =========================================================================
    BRIEFING  (before combat: a boot sequence, then a simplified map, the mission, and shared pointing)

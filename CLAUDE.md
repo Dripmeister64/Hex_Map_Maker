@@ -9,6 +9,7 @@ Notes for Claude when working on Hex Map Maker, a hex battlemap builder and batt
 - `hexmap_core.js`: shared hex logic (grid maths, climbs, floors, movement, cover) used by both pages
 - `hexmap_server.py`: small local web server. It shares saved data between the pages, keeps the running battle in `battle_state.json`, checks the GM pattern (`gm_passcode.txt`) and filters hidden tokens out of what players receive
 - `Tokens/`: local token art, git-ignored apart from `.gitkeep`
+- `NPCs/`: local Lancer `.lcp` files for the GM's "Hostile from NPC class" picker, git-ignored apart from `.gitkeep`. They are purchased content: never commit them or data taken from them. The server reads them (`npc_classes`) and sends the stats to the GM only
 - `README.md`: the user guide. Keep it up to date when features or controls change
 
 ## Conventions

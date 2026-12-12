@@ -8,3 +8,8 @@ battle_state.tmp
 Tokens/*
 tokens/*
 !Tokens/.gitkeep
+# Lancer NPC data (.lcp files, as COMP/CON uses them): purchased content, used locally, never committed
+NPCs/*
+npcs/*
+!NPCs/.gitkeep
+*.lcp
