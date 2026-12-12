@@ -105,6 +105,8 @@ Players on the same Wi-Fi can join from their own laptop, tablet or phone: `Batt
 - Area tools: **Line**, **Cone**, **Blast** and **Burst**. Any tokens caught are ringed in orange and listed
 - **Edit map** opens the battle's map in the Map Maker, for example to add a crater or wreckage. **Back to battle** brings the changed map back with every token where it was
 - Autosaves the battle in the browser. **Save battle to file** keeps a copy
+- A saved battle keeps the briefing too: mission name, SITREP, objectives, note, which layers are on and which enemies are revealed. Who had launched isn't kept
+- Older map and battle files keep opening. A file saved by a newer version of the app is refused with a message, rather than opened with parts missing
 
 ### Lancer rules used
 

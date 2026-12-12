@@ -1069,10 +1069,36 @@ function readImageFile(file) {
     fr.readAsDataURL(file);
   });
 }
+/* Save versions. Every saved map and battle carries the version of its format. When the format changes,
+   raise the number and add a step below that turns the old shape into the new one: every file, autosave and
+   server copy is read through upgradeMap / upgradeBattle, so old saves keep opening. A save from a newer
+   version of the app is refused with a clear message instead of being half-read and then saved over. */
+const MAP_VERSION = 1, BATTLE_VERSION = 2;
+// steps[n] upgrades version n+1 to n+2
+const MAP_STEPS = [];
+const BATTLE_STEPS = [
+  // 1 → 2: battle files carry the briefing (mission, layers, revealed enemies). Older ones have none,
+  // so the server starts them with a fresh briefing as before
+  d => ({ ...d, briefing: null }),
+];
+function upgradeSave(d, current, steps, what) {
+  let v = Number.isInteger(d.version) && d.version >= 1 ? d.version : 1;   // saves from before versions are version 1
+  if (v > current) throw new Error(`This ${what} was saved by a newer version of Hex Map Maker (${what} version ${v}; this copy reads up to ${current}). Update the app to open it.`);
+  for (; v < current; v++) d = steps[v - 1](d);
+  return { ...d, version: current };
+}
+const upgradeMap = d => upgradeSave(d, MAP_VERSION, MAP_STEPS, 'map');
+// a battle: { format: 'lancer-battle', version, map, tokens, nextId, log, briefing }. Its map is upgraded too.
+function upgradeBattle(d) {
+  if (!d || typeof d !== 'object' || !d.map) throw new Error('Not a valid battle file');
+  const b = upgradeSave(d, BATTLE_VERSION, BATTLE_STEPS, 'battle');
+  return { ...b, format: 'lancer-battle', map: normalizeMap(b.map) };
+}
 function normalizeMap(d) {
   if (!d || typeof d !== 'object' || !(d.cols >= 1) || !(d.rows >= 1)) throw new Error('Not a valid map file');
+  d = upgradeMap(d);
   return {
-    version: 1, name: String(d.name || 'Untitled map'),
+    version: MAP_VERSION, name: String(d.name || 'Untitled map'),
     cols: Math.min(100, Math.round(d.cols)), rows: Math.min(100, Math.round(d.rows)),
     bg: typeof d.bg === 'string' ? d.bg : null,
     bgOpacity: typeof d.bgOpacity === 'number' ? d.bgOpacity : 1,
