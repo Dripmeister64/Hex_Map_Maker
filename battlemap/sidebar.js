@@ -75,6 +75,7 @@ function updateSelBox() {
   markSeg($('tSizeSeg'), t.size); markSeg($('tSideSeg'), t.side);
   $('btnImgRemove').disabled = !t.img && !t.art;
   $('tHidden').checked = !!t.hidden;
+  showNpcStats(t);
 }
 function updateRoster() {
   const el = $('roster'), list = shown(); el.innerHTML = '';

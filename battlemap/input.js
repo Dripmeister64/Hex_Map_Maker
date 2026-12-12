@@ -117,6 +117,7 @@ window.addEventListener('keydown', e => {
   if (!$('gmDialog').hidden) { padKey(e); return; }
   if (!$('joinDialog').hidden) { if (e.key === 'Escape') closeJoin(); return; }
   if (!$('artDialog').hidden) { if (e.key === 'Escape') $('artDialog').hidden = true; return; }
+  if (!$('npcDialog').hidden) { if (e.key === 'Escape') $('npcDialog').hidden = true; return; }
   if (!S || $('battle').style.display !== 'grid') return;
   if (typing(e)) { if (e.key === 'Enter' || e.key === 'Escape') e.target.blur(); return; }
   const k = e.key.toLowerCase();

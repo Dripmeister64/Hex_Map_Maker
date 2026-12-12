@@ -134,6 +134,7 @@
         <span title="How far its weapons threaten: enemies that start moving inside it can provoke Overwatch">Threat</span><input type="number" id="tThreat" min="1" max="99">
       </div>
       <div class="readonly" id="turnNote" hidden></div>
+      <div class="gm-only" id="npcStats" hidden></div>
       <div class="btnrow" id="imgRow">
         <button class="btn small" id="btnArt" title="Pick from the token art folder">Art…</button>
         <button class="btn small" id="btnImg" title="Upload a picture for the round token">Image…</button>
@@ -177,6 +178,8 @@
         <button class="btn small" data-add="hostile"><span class="dot" style="--c:255,90,74"></span>Hostile</button>
         <button class="btn small" data-add="neutral"><span class="dot" style="--c:214,190,92"></span>Neutral</button>
       </div>
+      <button class="btn small wide gm-only" id="btnNpc" style="margin-top:5px" title="A hostile with Size, Speed and stats from a Lancer NPC class">
+        <span class="dot" style="--c:255,90,74"></span>Hostile from NPC class…</button>
       <button class="btn wide player-only" data-add="ally"><span class="dot" style="--c:111,209,138"></span>Deploy ally</button>
       <div class="seg" id="newSizeSeg"><span>Size</span></div>
     </details>
@@ -249,6 +252,19 @@
   </div>
 </div>
 
+<!-- ====================== NPC CLASSES ====================== -->
+<div id="npcDialog" class="overlay" hidden>
+  <div class="card dialog npcdlg">
+    <h2>Hostile from NPC class</h2>
+    <input id="npcSearch" placeholder="Search, e.g. Assault or artillery" autocomplete="off">
+    <div class="seg" id="npcTierSeg"><span>Tier</span></div>
+    <div id="npcList"></div>
+    <div class="muted" id="npcNote"></div>
+    <div class="actions"><span class="muted">Click a class to place it. Size, Speed and the tier's stats are filled in.</span>
+      <button type="button" class="btn" id="npcClose">Close</button></div>
+  </div>
+</div>
+
 <!-- ====================== GM UNLOCK ====================== -->
 <div id="gmDialog" class="overlay" hidden>
   <form class="card dialog" id="gmForm" autocomplete="off">
@@ -278,6 +294,7 @@
 <script src="battlemap/input.js"></script>
 <script src="battlemap/files.js"></script>
 <script src="battlemap/art.js"></script>
+<script src="battlemap/npc.js"></script>
 <script src="battlemap/briefing.js"></script>
 <script src="battlemap/network.js"></script>
 <script src="battlemap/gm.js"></script>

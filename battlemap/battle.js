@@ -65,6 +65,7 @@ function normalizeTokens(list) {
     owner: typeof t.owner === 'string' ? t.owner : null, mine: !!t.mine, ownerId: typeof t.ownerId === 'string' ? t.ownerId : null,
     speed: Number.isFinite(t.speed) ? Math.max(0, Math.min(99, Math.round(t.speed))) : null, limit: !!t.limit, turn: !!t.turn, moved: Math.max(0, Math.round(t.moved) || 0),
     threat: Number.isFinite(t.threat) ? Math.max(1, Math.min(99, Math.round(t.threat))) : 1,
+    npc: cleanNpc(t.npc),   // only on the GM's screen: the server keeps it from everyone else
   }));
 }
 const normalizeLog = list => (Array.isArray(list) ? list : []).filter(e => e && typeof e.text === 'string')

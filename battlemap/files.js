@@ -93,4 +93,3 @@ async function returnFromEditor() {
   commit();
   toast(moved ? `Map updated – ${moved} token(s) moved back onto the map` : 'Map updated');
 }
-
